@@ -111,6 +111,54 @@
 
   input.error { border-color: var(--error-rojo); background: #fff5f5; }
 
+  .time-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .time-row input[type="time"] {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .btn-now {
+    background: #eef4fc;
+    color: var(--azul-lascondes);
+    border: 1px solid #c6daf5;
+    border-radius: 10px;
+    padding: 9px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s;
+  }
+
+  .btn-now:hover {
+    background: var(--azul-lascondes);
+    color: #ffffff;
+    border-color: var(--azul-lascondes);
+  }
+
+  .duracion-box {
+    background: #f0f6ff;
+    border: 1px solid #cfe0f7;
+    border-radius: 12px;
+    padding: 9px 12px;
+    font-size: 12px;
+    color: var(--texto-oscuro);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .duracion-box strong {
+    color: var(--azul-lascondes);
+  }
+
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip {
     padding: 6px 14px; border-radius: 40px;
@@ -432,17 +480,38 @@
 </div>
 
 <div class="section">
-  <div class="section-label">Fecha y Ubicación</div>
-  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 12px;">
+  <div class="section-label">Fecha, Tiempos y Ubicación</div>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 12px;">
     <div class="field" style="margin-bottom: 0;">
       <label class="required">📅 FECHA</label>
       <input type="date" id="fecha">
     </div>
     <div class="field" style="margin-bottom: 0;">
-      <label class="required">🕛 HORA</label>
-      <input type="time" id="hora">
+      <label>📲 HORA INICIO (WhatsApp)</label>
+      <input type="time" id="hora-inicio">
+    </div>
+    <div class="field" style="margin-bottom: 0;">
+      <label class="required">📝 HORA CREACIÓN INFORME</label>
+      <div class="time-row">
+        <input type="time" id="hora-creacion">
+        <button type="button" class="btn-now" onclick="setHoraActual('hora-creacion')" title="Usar hora actual">Ahora</button>
+      </div>
+    </div>
+    <div class="field" style="margin-bottom: 0;">
+      <label>🏁 HORA TÉRMINO</label>
+      <div class="time-row">
+        <input type="time" id="hora-termino">
+        <button type="button" class="btn-now" onclick="setHoraActual('hora-termino')" title="Usar hora actual">Ahora</button>
+      </div>
     </div>
   </div>
+
+  <div class="duracion-box" id="duracion-box">
+    <span>⏱️ Duración total (Inicio WhatsApp → Término):</span>
+    <strong id="duracion-valor">No calculable</strong>
+  </div>
+
   <div class="field" style="margin-bottom: 0;">
     <label class="required">📍 Dirección / Intersección</label>
     <input type="text" id="direccion" placeholder="Ej: Av. Las Condes / Av. Apoquindo">
@@ -564,7 +633,7 @@
       <option value="Danisa Molina">Danisa Molina</option>
       <option value="Juan Guajardo">Juan Guajardo</option>
       <option value="Ines Iturra">Ines Iturra</option>
-      <option value="Lidia Henriquez">Lidia Hernandez</option>
+      <option value="Lidia Henriquez">Lidia Henriquez</option>
     </select>
   </div>
 
@@ -678,7 +747,6 @@
 
 <script>
 // ==================== SUPABASE (deshabilitado hasta tener BD) ====================
-// Se deja inicializado pero sin uso activo. Reactivar cuando exista tabla 'preinformes'.
 let sb = null;
 try {
   const SUPABASE_URL = 'https://nessqswceatxqskmlcql.supabase.co';
@@ -749,7 +817,6 @@ const TIPOS_LESION = [
 
 const AMBULANCIAS_OPCIONES = ["Dávila", "Hatzalah", "Indisa", "SAPU", "Santa María", "Otras"].sort();
 
-// ===== DIRECCIONES MUNICIPALES PARTICIPANTES (editable) =====
 const DIRECCIONES_MUNICIPALES = [
   { codigo: 'INFRA', nombre: 'Infraestructura', icono: '🏗️' },
   { codigo: 'MAA',   nombre: 'Medio Ambiente y Aseo', icono: '🌿' },
@@ -762,6 +829,62 @@ let personaCounter = 0;
 let isGeneratingPDF = false;
 let pdfBlobActual = null;
 let numeroProcedimientoActual = null;
+
+// ==================== TIEMPOS Y DURACIÓN ====================
+function obtenerHoraActualHHMM() {
+  return new Date().toTimeString().slice(0, 5);
+}
+
+function setHoraActual(inputId) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  input.value = obtenerHoraActualHHMM();
+  actualizarDuracion();
+}
+
+function calcularDuracionTexto(horaInicio, horaTermino) {
+  if (!horaInicio || !horaTermino) return 'No calculable';
+  const [hIni, mIni] = horaInicio.split(':').map(Number);
+  const [hFin, mFin] = horaTermino.split(':').map(Number);
+  if ([hIni, mIni, hFin, mFin].some(Number.isNaN)) return 'No calculable';
+
+  let inicioMin = hIni * 60 + mIni;
+  let finMin = hFin * 60 + mFin;
+
+  // Si termina al día siguiente (ej. 23:45 a 00:30)
+  if (finMin < inicioMin) {
+    finMin += 24 * 60;
+  }
+
+  const diffMin = finMin - inicioMin;
+  if (diffMin === 0) return '0 min';
+
+  const horas = Math.floor(diffMin / 60);
+  const minutos = diffMin % 60;
+
+  if (horas > 0 && minutos > 0) return `${horas}h ${minutos}m`;
+  if (horas > 0) return `${horas}h`;
+  return `${minutos} min`;
+}
+
+function actualizarDuracion() {
+  const inicio = document.getElementById('hora-inicio')?.value || '';
+  const termino = document.getElementById('hora-termino')?.value || '';
+  const el = document.getElementById('duracion-valor');
+  if (el) {
+    el.textContent = calcularDuracionTexto(inicio, termino);
+  }
+}
+
+function inicializarListenersTiempos() {
+  ['hora-inicio', 'hora-termino'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', actualizarDuracion);
+      el.addEventListener('change', actualizarDuracion);
+    }
+  });
+}
 
 // ==================== DROPDOWNS ====================
 function toggleDropdown(listId) {
@@ -917,9 +1040,11 @@ function inicializarApp() {
   console.log('🚀 Inicializando app...');
   inicializarDropdowns();
   inicializarDireccionesMunicipales();
+  inicializarListenersTiempos();
   const now = new Date();
   document.getElementById('fecha').value = now.toISOString().split('T')[0];
-  document.getElementById('hora').value = now.toTimeString().slice(0, 5);
+  document.getElementById('hora-creacion').value = now.toTimeString().slice(0, 5);
+  actualizarDuracion();
   console.log('✅ App inicializada');
 }
 
@@ -1079,7 +1204,7 @@ function mostrarToast(mensaje, color = '#1664c0') {
 // ==================== VALIDACIONES ====================
 function validarFormulario() {
   let isValid = true;
-  const requiredFields = ['proc-trigger', 'fecha', 'hora', 'direccion', 'nombre-pdf'];
+  const requiredFields = ['proc-trigger', 'fecha', 'hora-creacion', 'direccion', 'nombre-pdf'];
   requiredFields.forEach(id => {
     const element = document.getElementById(id);
     if (!element.value.trim()) {
@@ -1157,7 +1282,13 @@ async function generarInformeFinal() {
     const numero = document.getElementById('nombre-pdf').value.trim() || 'SIN_NUM';
     numeroProcedimientoActual = numero;
     const fecha = document.getElementById('fecha').value.split('-').reverse().join('/');
-    const hora = document.getElementById('hora').value || '--:--';
+    const horaInicio = document.getElementById('hora-inicio').value || '--:--';
+    const horaCreacion = document.getElementById('hora-creacion').value || '--:--';
+    const horaTermino = document.getElementById('hora-termino').value || '--:--';
+    const duracionTotal = calcularDuracionTexto(
+      document.getElementById('hora-inicio').value,
+      document.getElementById('hora-termino').value
+    );
     const dir = document.getElementById('direccion').value || 'No registrada';
     const calzada = document.getElementById('calzada-trigger').value || 'No especificado';
     const pista = document.getElementById('pista-trigger').value || 'No especificado';
@@ -1188,7 +1319,10 @@ async function generarInformeFinal() {
       `Procedimiento: ${subcat}`,
       `N° Procedimiento: ${numero}`,
       `Fecha: ${fecha}`,
-      `Hora: ${hora}`,
+      `Hora Inicio (WhatsApp): ${horaInicio}`,
+      `Hora Creación Informe: ${horaCreacion}`,
+      `Hora Término: ${horaTermino}`,
+      `Duración Total: ${duracionTotal}`,
       `Dirección: ${dir}`,
       `Calzada: ${calzada}`,
       `Tránsito: ${transitText}`,
@@ -1205,8 +1339,8 @@ async function generarInformeFinal() {
         doc.text(parts[0] + ':', margin, y);
         doc.setFont('helvetica', 'normal');
         let valor = parts.slice(1).join(':');
-        let wrap = doc.splitTextToSize(valor, pageW - margin - 50);
-        doc.text(wrap, margin + 42, y);
+        let wrap = doc.splitTextToSize(valor, pageW - margin - 52);
+        doc.text(wrap, margin + 46, y);
         y += Math.max(3.5, wrap.length * 3);
       }
     }
@@ -1478,7 +1612,11 @@ async function generarInformeFinal() {
 
     pdfBlobActual = doc.output('blob');
 
-    const report = generarTextoInforme(subcat, numero, fecha, hora, dir, calzada, pista, transitText, segpub, transito, carab, bomberos, profesionalMedico, emergenciasText, cmu, ambulancia, desc, direccionesParticipantes);
+    const report = generarTextoInforme(
+      subcat, numero, fecha, horaInicio, horaCreacion, horaTermino, duracionTotal,
+      dir, calzada, pista, transitText, segpub, transito, carab, bomberos,
+      profesionalMedico, emergenciasText, cmu, ambulancia, desc, direccionesParticipantes
+    );
     document.getElementById('report-text').textContent = report;
     document.getElementById('modal-numero').textContent = numero;
     document.getElementById('modal-acciones').style.display = 'flex';
@@ -1493,7 +1631,11 @@ async function generarInformeFinal() {
   }
 }
 
-function generarTextoInforme(subcat, numero, fecha, hora, dir, calzada, pista, transitText, segpub, transito, carab, bomberos, profesionalMedico, emergenciasText, cmu, ambulancia, desc, direccionesParticipantes) {
+function generarTextoInforme(
+  subcat, numero, fecha, horaInicio, horaCreacion, horaTermino, duracionTotal,
+  dir, calzada, pista, transitText, segpub, transito, carab, bomberos,
+  profesionalMedico, emergenciasText, cmu, ambulancia, desc, direccionesParticipantes
+) {
   let report = `MUNICIPALIDAD DE LAS CONDES
 _________________________________________________________
 DATOS DEL PROCEDIMIENTO:
@@ -1501,7 +1643,10 @@ DATOS DEL PROCEDIMIENTO:
 Procedimiento: ${subcat}
 N° Procedimiento: ${numero}
 Fecha: ${fecha}
-Hora: ${hora}
+Hora Inicio (WhatsApp): ${horaInicio}
+Hora Creación Informe: ${horaCreacion}
+Hora Término: ${horaTermino}
+Duración Total: ${duracionTotal}
 Dirección: ${dir}
 Calzada: ${calzada}
 Tránsito: ${transitText}
@@ -1714,6 +1859,8 @@ function limpiarFormularioPostPDF() {
   document.getElementById('proc-trigger').value = '';
   document.getElementById('proc-trigger').dataset.valorSeleccionado = '';
   document.getElementById('nombre-pdf').value = '';
+  document.getElementById('hora-inicio').value = '';
+  document.getElementById('hora-termino').value = '';
   document.getElementById('direccion').value = '';
   document.getElementById('calzada-trigger').value = '';
   document.getElementById('pista-trigger').value = '';
@@ -1741,7 +1888,8 @@ function limpiarFormularioPostPDF() {
 
   const now = new Date();
   document.getElementById('fecha').value = now.toISOString().split('T')[0];
-  document.getElementById('hora').value = now.toTimeString().slice(0, 5);
+  document.getElementById('hora-creacion').value = now.toTimeString().slice(0, 5);
+  actualizarDuracion();
 
   document.querySelectorAll('.error').forEach(el => el.classList.remove('error'));
 
@@ -1796,6 +1944,7 @@ window.copiarTextoInforme = copiarTextoInforme;
 window.cerrarModalAcciones = cerrarModalAcciones;
 window.cerrarModal = cerrarModal;
 window.copiarInforme = copiarInforme;
+window.setHoraActual = setHoraActual;
 
 document.getElementById('modal').addEventListener('click', function(e) {
   if (e.target === this) cerrarModal(false);
