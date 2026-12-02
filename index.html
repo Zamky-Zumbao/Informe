@@ -21,6 +21,9 @@
     --accent-teal: #2c9e8c;
     --error-rojo: #e74c3c;
     --verde-exito: #27ae60;
+    --simulacro-morado: #5b46b8;
+    --simulacro-fondo: #f4f1ff;
+    --simulacro-borde: #d5ccff;
   }
 
   body {
@@ -79,6 +82,11 @@
     border: 1px solid var(--borde-suave);
   }
 
+  .section-simulacro {
+    background: linear-gradient(135deg, var(--simulacro-fondo) 0%, #faf8ff 100%);
+    border: 1.5px solid var(--simulacro-borde);
+  }
+
   .section-label {
     font-size: 12px; font-weight: 800;
     letter-spacing: 1.2px; text-transform: uppercase;
@@ -89,13 +97,18 @@
     padding-left: 12px;
   }
 
+  .section-simulacro .section-label {
+    color: var(--simulacro-morado);
+    border-left-color: var(--simulacro-morado);
+  }
+
   label {
     display: block; font-size: 12px; font-weight: 600;
     color: var(--texto-gris); margin-bottom: 5px;
   }
   label.required::after { content: " *"; color: var(--error-rojo); }
 
-  input[type="text"], input[type="date"], input[type="time"], select, textarea {
+  input[type="text"], input[type="number"], input[type="tel"], input[type="date"], input[type="time"], select, textarea {
     width: 100%; background: #ffffff;
     border: 1px solid var(--borde-suave);
     border-radius: 12px;
@@ -109,7 +122,25 @@
     box-shadow: 0 0 0 2px rgba(22,100,192,0.2);
   }
 
+  .section-simulacro input:focus,
+  .section-simulacro select:focus,
+  .section-simulacro textarea:focus {
+    border-color: var(--simulacro-morado);
+    box-shadow: 0 0 0 2px rgba(91,70,184,0.2);
+  }
+
   input.error { border-color: var(--error-rojo); background: #fff5f5; }
+
+  .num-proc-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .num-proc-row input {
+    flex: 1;
+    min-width: 0;
+  }
 
   .time-row {
     display: flex;
@@ -141,6 +172,18 @@
     border-color: var(--azul-lascondes);
   }
 
+  .btn-now.simulacro-btn {
+    background: #ece7ff;
+    color: var(--simulacro-morado);
+    border-color: #c8bcff;
+  }
+
+  .btn-now.simulacro-btn:hover {
+    background: var(--simulacro-morado);
+    color: #ffffff;
+    border-color: var(--simulacro-morado);
+  }
+
   .duracion-box {
     background: #f0f6ff;
     border: 1px solid #cfe0f7;
@@ -149,6 +192,7 @@
     font-size: 12px;
     color: var(--texto-oscuro);
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
@@ -161,17 +205,35 @@
 
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip {
-    padding: 6px 14px; border-radius: 40px;
+    padding: 7px 14px; border-radius: 40px;
     border: 1px solid var(--borde-suave);
-    background: #f8fafc; color: var(--texto-oscuro);
-    font-size: 12px; font-weight: 500;
-    cursor: pointer; transition: all 0.2s;
+    background: #ffffff; color: var(--texto-oscuro);
+    font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s;
+    user-select: none;
+  }
+  .chip:hover {
+    border-color: var(--azul-lascondes);
+    background: #f0f6ff;
   }
   .chip.active {
     background: var(--azul-lascondes);
     border-color: var(--azul-lascondes);
     color: white;
     box-shadow: 0 2px 6px rgba(22,100,192,0.3);
+  }
+
+  .chip.me-chip {
+    min-width: 58px;
+    text-align: center;
+    font-weight: 700;
+  }
+
+  .chip.simulacro-chip.active {
+    background: var(--simulacro-morado);
+    border-color: var(--simulacro-morado);
+    color: white;
+    box-shadow: 0 2px 6px rgba(91,70,184,0.3);
   }
 
   .tipo-persona-chips .chip {
@@ -191,11 +253,104 @@
     background: #3498db;
     border-color: #3498db;
   }
+  .tipo-persona-chips .chip[data-tipo="ACOMPAÑANTE"].active {
+    background: #16a085;
+    border-color: #16a085;
+  }
 
   .direccion-chip.chip.active {
     background: #6a4c93;
     border-color: #6a4c93;
     color: white;
+  }
+
+  .sub-label-chips {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--texto-gris);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  .codigos-dinamicos-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .codigo-prefijo-box {
+    display: inline-flex;
+    align-items: center;
+    background: #ffffff;
+    border: 1px solid var(--borde-suave);
+    border-radius: 12px;
+    overflow: hidden;
+    transition: all 0.2s;
+    width: 145px;
+    max-width: 100%;
+  }
+
+  .codigo-prefijo-box:focus-within {
+    border-color: var(--azul-lascondes);
+    box-shadow: 0 0 0 2px rgba(22,100,192,0.2);
+  }
+
+  .codigo-prefijo-badge {
+    background: #eef4fc;
+    color: var(--azul-lascondes);
+    font-weight: 800;
+    font-size: 13px;
+    padding: 9px 9px;
+    border-right: 1px solid var(--borde-suave);
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  .codigo-digitos-input {
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 9px 8px !important;
+    font-weight: 700;
+    letter-spacing: 1px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .btn-quitar-codigo {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 0 8px;
+    cursor: pointer;
+    line-height: 1;
+  }
+
+  .btn-quitar-codigo:hover {
+    color: var(--error-rojo);
+  }
+
+  .btn-agregar-codigo {
+    background: #eef4fc;
+    color: var(--azul-lascondes);
+    border: 1px dashed var(--azul-lascondes);
+    border-radius: 12px;
+    padding: 9px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .btn-agregar-codigo:hover {
+    background: var(--azul-lascondes);
+    color: #ffffff;
+    border-style: solid;
   }
 
   .resource {
@@ -230,12 +385,47 @@
   .persona-card.lesionado { border-left: 4px solid #e74c3c; }
   .persona-card.propietario { border-left: 4px solid #f39c12; }
   .persona-card.afectado { border-left: 4px solid #3498db; }
+  .persona-card.acompañante { border-left: 4px solid #16a085; }
 
   .persona-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
     margin-bottom: 12px;
+  }
+
+  .persona-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .btn-persona-add-mini {
+    background: #eef4fc;
+    color: var(--azul-lascondes);
+    border: 1px solid #c6daf5;
+    border-radius: 20px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .btn-persona-add-mini:hover {
+    background: var(--azul-lascondes);
+    color: #ffffff;
+  }
+
+  .personas-footer-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--borde-suave);
   }
 
   .persona-tipo-badge {
@@ -249,6 +439,7 @@
   .persona-tipo-badge.lesionado { background: #e74c3c; }
   .persona-tipo-badge.propietario { background: #f39c12; }
   .persona-tipo-badge.afectado { background: #3498db; }
+  .persona-tipo-badge.acompañante { background: #16a085; }
 
   .persona-body-con-foto {
     display: flex;
@@ -283,17 +474,6 @@
   }
   .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }
   .btn-submit:hover:not(:disabled) { background: #0f4a8a; }
-
-  .btn-secondary {
-    background: var(--accent-teal);
-    border: none; padding: 14px; width: 100%;
-    border-radius: 50px; font-weight: 700;
-    color: white; font-size: 16px;
-    cursor: pointer; transition: all 0.2s;
-    margin-bottom: 10px;
-  }
-  .btn-secondary:hover:not(:disabled) { background: #238a7a; }
-  .btn-secondary:disabled { opacity: 0.6; cursor: not-allowed; }
 
   .modal-overlay {
     display: none; position: fixed; inset: 0;
@@ -383,24 +563,6 @@
 
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  .status-badge {
-    display: inline-block;
-    padding: 6px 14px;
-    border-radius: 20px;
-    font-size: 11px;
-    font-weight: 600;
-    margin-top: 8px;
-  }
-  .status-preinforme { background: #fff3cd; color: #856404; }
-  .status-completado { background: #d4edda; color: #155724; }
-  .status-error { background: #f8d7da; color: #721c24; }
-  .status-nuevo { background: #d1ecf1; color: #0c5460; }
-
-  .load-block {
-    display: flex; gap: 8px; align-items: flex-end;
-  }
-  .load-block input { flex: 1; }
-
   @media (max-width: 768px) {
     .header-top { flex-wrap: wrap; justify-content: center; text-align: center; }
     .logo-muni { flex: 1; }
@@ -409,9 +571,10 @@
     .section-label { font-size: 11px; }
     label { font-size: 11px; }
     input, select, textarea { font-size: 16px; padding: 10px 12px; }
-    .chip { padding: 5px 12px; font-size: 11px; }
+    .codigo-prefijo-box { width: calc(50% - 4px); }
+    .chip { padding: 6px 12px; font-size: 12px; }
     .tipo-persona-chips .chip { padding: 6px 12px; font-size: 12px; }
-    .btn-submit, .btn-secondary { font-size: 14px; padding: 12px; }
+    .btn-submit { font-size: 14px; padding: 12px; }
     .report-out { font-size: 10px; }
     .dropdown-item { padding: 10px 12px; font-size: 14px; }
     .persona-body-con-foto { flex-direction: column; }
@@ -443,28 +606,9 @@
   </div>
 </div>
 
-<!-- ============================================================
-     ⚠️ SECCIÓN OCULTA: CARGAR PREINFORME
-     Reactivar cuando exista BD de preinformes
-     ============================================================
-<div class="section" style="background: linear-gradient(135deg, #fff9e6 0%, #fffbf0 100%); border: 1.5px solid #f0c040;">
-  <div class="section-label" style="color: #b8860b; border-left-color: #f0c040;">📂 Cargar Preinforme</div>
-  <div class="load-block">
-    <div style="flex: 1;">
-      <label>N° Procedimiento</label>
-      <input type="text" id="buscar-numero" placeholder="Ej: 3458637" maxlength="10">
-    </div>
-    <button class="btn-submit" style="width: auto; padding: 12px 24px; background: #b8860b;" onclick="cargarPreinforme()">
-      📂 CARGAR
-    </button>
-  </div>
-  <div id="preinforme-status" style="margin-top: 10px;"></div>
-</div>
-================================================================ -->
-
 <div class="section">
   <div class="section-label">INGRESO DE CLASIFICACIONES</div>
-  <div style="display: grid; grid-template-columns: 1fr 140px; gap: 12px;">
+  <div style="display: grid; grid-template-columns: 1fr 185px; gap: 12px;">
     <div class="field" style="position: relative; margin-bottom: 0;">
       <label class="required">Seleccionar Procedimiento</label>
       <div class="custom-dropdown">
@@ -474,15 +618,108 @@
     </div>
     <div class="field" style="margin-bottom: 0;">
       <label class="required">N° Procedimiento</label>
-      <input type="text" id="nombre-pdf" maxlength="10" placeholder="Ej: 3458637">
+      <div class="num-proc-row">
+        <input type="text" id="nombre-pdf" maxlength="12" placeholder="Ej: 3458637">
+        <button type="button" class="btn-now simulacro-btn" id="btn-correlativo-sim" style="display:none;" onclick="asignarSiguienteCorrelativoSimulacro()" title="Generar siguiente correlativo">↻ Nuevo</button>
+      </div>
     </div>
   </div>
 </div>
 
-<div class="section">
+<!-- ============ SECCIÓN DINÁMICA: SIMULACRO DE EMERGENCIAS ============ -->
+<div class="section section-simulacro" id="simulacro-section" style="display: none;">
+  <div class="section-label">🎯 Detalles del Simulacro de Emergencias</div>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 12px;">
+    <div class="field" style="margin-bottom: 0;">
+      <label>Comunidad o edificio</label>
+      <input type="text" id="sim-comunidad" placeholder="Ej: Comunidad Edificio Bosque 90">
+    </div>
+
+    <div class="field" style="margin-bottom: 0;">
+      <label>Dirección</label>
+      <input type="text" id="sim-direccion" placeholder="Ej: El Bosque 90, Las Condes">
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 12px;">
+    <div class="field" style="margin-bottom: 0;">
+      <label>Fecha</label>
+      <input type="date" id="sim-fecha">
+    </div>
+
+    <div class="field" style="margin-bottom: 0;">
+      <label>Hora</label>
+      <div class="time-row">
+        <input type="time" id="sim-hora">
+        <button type="button" class="btn-now simulacro-btn" onclick="setHoraActual('sim-hora')" title="Usar hora actual">Ahora</button>
+      </div>
+    </div>
+
+    <div class="field" style="margin-bottom: 0;">
+      <label>Responsable</label>
+      <input type="text" id="sim-responsable" placeholder="Nombre y apellido">
+    </div>
+
+    <div class="field" style="margin-bottom: 0;">
+      <label>Teléfono</label>
+      <input type="tel" id="sim-telefono" placeholder="+56 9 7648 5338">
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 12px;">
+    <div class="field" style="margin-bottom: 0;">
+      <label>Personas aprox.</label>
+      <input type="number" id="sim-personas-aprox" min="0" placeholder="Ej: 330">
+    </div>
+
+    <div class="field" style="margin-bottom: 0;">
+      <label>Asiste GG.RR. y DD.</label>
+      <select id="sim-asiste-grrd">
+        <option value="SÍ">SÍ</option>
+        <option value="NO">NO</option>
+      </select>
+    </div>
+
+    <div class="field" style="margin-bottom: 0;">
+      <label>Presencia Tránsito</label>
+      <select id="sim-presencia-transito">
+        <option value="NO">NO</option>
+        <option value="SÍ">SÍ</option>
+      </select>
+    </div>
+
+    <div class="field" style="margin-bottom: 0;">
+      <label>Presencia Seguridad Pública</label>
+      <select id="sim-presencia-segpub">
+        <option value="NO">NO</option>
+        <option value="SÍ">SÍ</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="field">
+    <label>🚒 Vehículos / Equipos</label>
+    <div class="chips" id="sim-vehiculos-chips" style="margin-bottom: 8px;"></div>
+    <input type="text" id="sim-vehiculos-extra" placeholder="Otros vehículos o equipos (Ej: camión aljibe, dron, bomba, radio...)">
+  </div>
+
+  <div class="field">
+    <label>👷 Operadores asignados</label>
+    <div class="chips" id="sim-operadores-chips" style="margin-bottom: 8px;"></div>
+    <input type="text" id="sim-operadores-extra" placeholder="Otros operadores o encargados asignados al simulacro...">
+  </div>
+
+  <div class="field" style="margin-bottom: 0;">
+    <label>Observaciones</label>
+    <textarea id="sim-observaciones" rows="3" placeholder="Tiempos de respuesta, coordinación, evacuación, novedades o puntos de mejora..."></textarea>
+  </div>
+</div>
+
+<div class="section" id="sec-fecha-tiempos-ubicacion">
   <div class="section-label">Fecha, Tiempos y Ubicación</div>
 
-  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 12px;">
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; margin-bottom: 12px;">
     <div class="field" style="margin-bottom: 0;">
       <label class="required">📅 FECHA</label>
       <input type="date" id="fecha">
@@ -490,6 +727,13 @@
     <div class="field" style="margin-bottom: 0;">
       <label>📲 HORA INICIO (WhatsApp)</label>
       <input type="time" id="hora-inicio">
+    </div>
+    <div class="field" style="margin-bottom: 0;">
+      <label>🕒 HORA DE LLEGADA</label>
+      <div class="time-row">
+        <input type="time" id="hora-llegada">
+        <button type="button" class="btn-now" onclick="setHoraActual('hora-llegada')" title="Usar hora actual">Ahora</button>
+      </div>
     </div>
     <div class="field" style="margin-bottom: 0;">
       <label class="required">📝 HORA CREACIÓN INFORME</label>
@@ -508,8 +752,8 @@
   </div>
 
   <div class="duracion-box" id="duracion-box">
-    <span>⏱️ Duración total (Inicio WhatsApp → Término):</span>
-    <strong id="duracion-valor">No calculable</strong>
+    <span>⏱️ T1= <strong id="t1-valor">No calculable</strong> <small>(Inicio WhatsApp → Llegada)</small></span>
+    <span>⏱️ T2= <strong id="t2-valor">No calculable</strong> <small>(Llegada → Término)</small></span>
   </div>
 
   <div class="field" style="margin-bottom: 0;">
@@ -518,7 +762,7 @@
   </div>
 </div>
 
-<div class="section">
+<div class="section" id="sec-caracteristicas-via">
   <div class="section-label">Características de la vía</div>
 
   <div class="field">
@@ -546,113 +790,77 @@
   </div>
 </div>
 
-<div class="section">
+<div class="section" id="sec-recursos-asignados">
   <div class="section-label">Recursos Asignados</div>
 
-  <div class="resource">
+  <div class="resource" id="res-item-segpub">
     <div class="resource-header">
       <div class="resource-icon">🚨</div>
       <span class="resource-label">Seguridad Pública</span>
     </div>
-    <input type="text" id="res-segpub" placeholder="Nombre / código">
+    <div class="codigos-dinamicos-wrap" id="res-segpub-grupo" data-prefijo="I-"></div>
   </div>
 
-  <div class="resource">
+  <div class="resource" id="res-item-transito">
     <div class="resource-header">
       <div class="resource-icon">🚌</div>
       <span class="resource-label">Tránsito y Transporte Público</span>
     </div>
-    <input type="text" id="res-transito" placeholder="Nombre / código">
+    <div class="codigos-dinamicos-wrap" id="res-transito-grupo" data-prefijo="T-"></div>
   </div>
 
-  <div class="resource">
+  <div class="resource" id="res-item-carabineros">
     <div class="resource-header">
       <div class="resource-icon">👮</div>
       <span class="resource-label">Carabineros</span>
     </div>
-    <input type="text" id="res-carabineros" placeholder="Ej: RP-2340, Tenencia Las Condes">
+    <div class="codigos-dinamicos-wrap" id="res-carabineros-grupo" data-prefijo="RP-"></div>
   </div>
 
-  <div class="resource">
+  <div class="resource" id="res-item-bomberos">
     <div class="resource-header">
       <div class="resource-icon">🚒</div>
       <span class="resource-label">Bomberos</span>
     </div>
-    <input type="text" id="res-bomberos" placeholder="Ej: Carro 27, 3ra Compañía">
+    <div class="codigos-dinamicos-wrap" id="res-bomberos-grupo" data-prefijo="B-"></div>
   </div>
 
-  <div class="resource">
+  <div class="resource" id="res-item-emergencias">
     <div class="resource-header">
       <div class="resource-icon">🆘</div>
-      <span class="resource-label">Emergencias</span>
+      <span class="resource-label">Emergencias (Móviles y Operadores)</span>
     </div>
-    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-      <select id="res-emergencias-vehiculo" style="flex: 1; min-width: 120px;">
-        <option value="No">Seleccionar vehículo</option>
-        <option value="ME-1 ">ME-1</option>
-        <option value="ME-2 ">ME-2</option>
-        <option value="ME-3 ">ME-3</option>
-        <option value="ME-4 ">ME-4</option>
-        <option value="ME-5 ">ME-5</option>
-        <option value="ME-6 ">ME-6</option>
-        <option value="ME-7 ">ME-7</option>
-        <option value="ME-8 ">ME-8</option>
-        <option value="ME-9 ">ME-9</option>
-      </select>
-      <select id="res-emergencias-operador" style="flex: 1.2; min-width: 140px;">
-        <option value="">Operador</option>
-        <option value="OC:01 Héctor Vásquez">Héctor Vásquez</option>
-        <option value="OC:02 Daniel Troncoso">Daniel Troncoso</option>
-        <option value="OC:03 Juan Abarca">Juan Abarca</option>
-        <option value="OC:04 José Arriagada">José Arriagada</option>
-        <option value="OC:05 Ignacio Lagos">Ignacio Lagos</option>
-        <option value="OC:06 Simón Oyarzun">Simón Oyarzun</option>
-        <option value="OC:07 José Tamarín">José Tamarín</option>
-        <option value="OC:08 Sergio Toledo">Sergio Toledo</option>
-        <option value="OC:09 Francisco Echeverria">Francisco Echeverria</option>
-        <option value="OC:10 Luis Navarrete">Luis Navarrete</option>
-        <option value="OC:11 Italo Gnecco">Italo Gnecco</option>
-        <option value="OC:12 Andres Saez">Andres Saez</option>
-        <option value="OC:13 Robinson Argandoña">Robinson Argandoña</option>
-        <option value="OC:14 Bastian Guzmán">Bastian Guzmán</option>
-        <option value="OC:15 Sandy Contreras">Sandy Contreras</option>
-      </select>
+    <div style="margin-bottom: 10px;">
+      <div class="sub-label-chips">Móvil (ME):</div>
+      <div class="chips" id="res-emergencias-vehiculo-chips"></div>
+    </div>
+    <div>
+      <div class="sub-label-chips">Operador(es):</div>
+      <div class="chips" id="res-emergencias-operador-chips"></div>
     </div>
   </div>
 
-  <div class="resource">
+  <div class="resource" id="res-item-cmu">
     <div class="resource-header">
       <div class="resource-icon">🎧</div>
       <span class="resource-label">Operadores CMU</span>
     </div>
-    <select id="res-cmu">
-      <option value="No">Seleccionar...</option>
-      <option value="Daniel Jimenez">Daniel Jimenez</option>
-      <option value="Claudia Casanga">Claudia Casanga</option>
-      <option value="Nehemias Jara">Nehemias Jara</option>
-      <option value="Danisa Molina">Danisa Molina</option>
-      <option value="Juan Guajardo">Juan Guajardo</option>
-      <option value="Ines Iturra">Ines Iturra</option>
-      <option value="Lidia Henriquez">Lidia Henriquez</option>
-    </select>
+    <div class="chips" id="res-cmu-chips"></div>
   </div>
 
-  <div class="resource" style="margin-top: 12px;">
+  <div class="resource" id="res-item-ambulancia" style="margin-top: 12px;">
     <div class="resource-header">
       <div class="resource-icon">🚑</div>
       <span class="resource-label">Ambulancia(s)</span>
     </div>
-    <div class="custom-dropdown">
-      <input type="text" id="ambulancia-trigger" class="dropdown-input" placeholder="Seleccione una opción..." readonly>
-      <div class="dropdown-list" id="ambulancia-list" style="display:none;"></div>
-    </div>
+    <div class="chips" id="ambulancia-chips"></div>
     <div id="ambulancia-otra-container" style="display:none; margin-top: 8px;">
       <label style="font-size: 11px;">Especificar otra ambulancia:</label>
       <input type="text" id="ambulancia-otra" placeholder="Nombre de la ambulancia..." style="font-size: 13px;">
     </div>
   </div>
 
-  <div class="resource" style="margin-top: 12px;">
+  <div class="resource" id="res-item-medico" style="margin-top: 12px;">
     <div class="resource-header">
       <div class="resource-icon">👨‍⚕️</div>
       <span class="resource-label">Profesional Médico</span>
@@ -662,7 +870,7 @@
 </div>
 
 <!-- ============ DIRECCIONES MUNICIPALES PARTICIPANTES ============ -->
-<div class="section">
+<div class="section" id="sec-direcciones-municipales">
   <div class="section-label">🏛️ Direcciones Municipales Participantes</div>
   <div class="field" style="margin-bottom: 0;">
     <label>Marque las direcciones que participaron:</label>
@@ -670,7 +878,7 @@
   </div>
 </div>
 
-<div class="section">
+<div class="section" id="sec-descripcion-hecho">
   <div class="section-label">Descripción del Hecho</div>
   <textarea id="descripcion" rows="3" placeholder="Describa con detalle lo ocurrido..."></textarea>
 </div>
@@ -682,28 +890,30 @@
   <div id="preview-fotos"></div>
 </div>
 
-<div class="section">
+<div class="section" id="sec-datos-personales">
   <div class="section-label">Datos Personales</div>
 
   <div class="field">
-    <label>Agregar:</label>
+    <label>Agregar persona (puede agregar más de una):</label>
     <div class="chips tipo-persona-chips">
-      <div class="chip" data-tipo="LESIONADO" onclick="addPersona('LESIONADO')">🩹 LESIONADO</div>
-      <div class="chip" data-tipo="PROPIETARIO" onclick="addPersona('PROPIETARIO')">🏠 PROPIETARIO</div>
-      <div class="chip" data-tipo="AFECTADO" onclick="addPersona('AFECTADO')">⚠️ AFECTADO</div>
+      <div class="chip" data-tipo="LESIONADO" onclick="addPersona('LESIONADO')">+ 🩹 LESIONADO</div>
+      <div class="chip" data-tipo="PROPIETARIO" onclick="addPersona('PROPIETARIO')">+ 🏠 PROPIETARIO</div>
+      <div class="chip" data-tipo="AFECTADO" onclick="addPersona('AFECTADO')">+ ⚠️ AFECTADO</div>
+      <div class="chip" data-tipo="ACOMPAÑANTE" onclick="addPersona('ACOMPAÑANTE')">+ 🤝 ACOMPAÑANTE</div>
     </div>
   </div>
 
   <div id="personas-container"></div>
+
+  <div class="personas-footer-bar" id="personas-footer-bar" style="display: none;">
+    <button type="button" class="btn-persona-add-mini" onclick="addPersona('LESIONADO')">+ Lesionado</button>
+    <button type="button" class="btn-persona-add-mini" onclick="addPersona('PROPIETARIO')">+ Propietario</button>
+    <button type="button" class="btn-persona-add-mini" onclick="addPersona('AFECTADO')">+ Afectado</button>
+    <button type="button" class="btn-persona-add-mini" onclick="addPersona('ACOMPAÑANTE')">+ Acompañante</button>
+  </div>
 </div>
 
 <div class="footer" style="padding:16px;">
-  <!-- ============================================================
-       ⚠️ BOTÓN OCULTO: GUARDAR PREINFORME
-       Reactivar cuando exista BD de preinformes
-       ============================================================
-  <button class="btn-secondary" id="btn-guardar-preinforme" onclick="guardarPreinforme()">💾 Guardar Preinforme</button>
-  ============================================================ -->
   <button class="btn-submit" id="btn-generar-final" onclick="generarInformeFinal()">📄 Generar Informe Final</button>
 </div>
 
@@ -729,15 +939,9 @@
       <p style="margin: 8px 0 16px; color: var(--texto-gris);">
         N° Procedimiento: <strong id="modal-numero"></strong>
       </p>
-      <p style="font-size: 13px; color: var(--texto-gris); margin-bottom: 16px;">
-        ¿Qué deseas hacer con el informe?
-      </p>
-      <div style="display: flex; flex-direction: column; gap: 8px;">
+      <div style="display: flex; flex-direction: column; gap: 10px;">
         <button class="btn-download" style="width:100%; padding: 14px;" onclick="descargarPDFLocal()">📥 Guardar en el celular</button>
-        <button class="btn-share" style="width:100%; padding: 14px;" onclick="compartirPDF()">📤 Compartir (WhatsApp, Gmail...)</button>
-        <button class="btn-mail" style="width:100%; padding: 14px;" onclick="enviarPorCorreo()">✉️ Enviar por correo a Rodrigo</button>
-        <button class="btn-copy" style="width:100%; padding: 14px;" onclick="copiarTextoInforme()">📋 Copiar texto del informe</button>
-        <button class="btn-close" style="width:100%; padding: 14px;" onclick="cerrarModalAcciones()">❌ Cerrar</button>
+        <button class="btn-close" style="width:100%; padding: 12px;" onclick="cerrarModalAcciones()">❌ Cerrar</button>
       </div>
     </div>
   </div>
@@ -799,8 +1003,9 @@ const PROCEDIMIENTOS = [
   "Presencia de sustancias químicas o peligrosas en vía pública",
   "Remoción en masa o activación de quebradas",
   "Rescates o salvamentos variados (personas o animales)",
+  "Simulacro de emergencias",
   "Sumideros tapados por precipitaciones"
-];
+].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
 
 const CALZADA_OPCIONES = ["No aplica", "Norte", "Nororiente", "Norponiente", "Oriente", "Poniente", "Sur", "Suroriente", "Surponiente"].sort();
 const PISTA_OPCIONES = ["1ª pista", "2ª pista", "3ª pista", "4ª pista", "Completa", "Pista única"].sort();
@@ -823,14 +1028,449 @@ const DIRECCIONES_MUNICIPALES = [
   { codigo: 'PYJ',   nombre: 'Parques y Jardines', icono: '🌳' },
 ];
 
-const DESTINATARIO_CORREO = 'rodrigo.arriagada@lascondes.cl';
+const MOVILES_ME = ["ME-1", "ME-2", "ME-3", "ME-4", "ME-5", "ME-6", "ME-7", "ME-8", "ME-9"];
+
+const OPERADORES_EMERGENCIA = [
+  { label: "Héctor Vásquez", val: "OC:01 Héctor Vásquez" },
+  { label: "Daniel Troncoso", val: "OC:02 Daniel Troncoso" },
+  { label: "Juan Abarca", val: "OC:03 Juan Abarca" },
+  { label: "José Arriagada", val: "OC:04 José Arriagada" },
+  { label: "Ignacio Lagos", val: "OC:05 Ignacio Lagos" },
+  { label: "Simón Oyarzun", val: "OC:06 Simón Oyarzun" },
+  { label: "José Tamarín", val: "OC:07 José Tamarín" },
+  { label: "Sergio Toledo", val: "OC:08 Sergio Toledo" },
+  { label: "Francisco Echeverria", val: "OC:09 Francisco Echeverria" },
+  { label: "Luis Navarrete", val: "OC:10 Luis Navarrete" },
+  { label: "Italo Gnecco", val: "OC:11 Italo Gnecco" },
+  { label: "Andres Saez", val: "OC:12 Andres Saez" },
+  { label: "Robinson Argandoña", val: "OC:13 Robinson Argandoña" },
+  { label: "Bastian Guzmán", val: "OC:14 Bastian Guzmán" },
+  { label: "Sandy Contreras", val: "OC:15 Sandy Contreras" }
+];
+
+const OPERADORES_CMU = [
+  "Daniel Jimenez",
+  "Danisa Molina",
+  "Claudia Casanga",
+  "Nehemias Jara",
+  "Juan Gajardo",
+  "Lidia Henriquez",
+  "Ines Iturra"
+];
+
+const SIMULACRO_VEHICULOS_RAPIDOS = [
+  ...MOVILES_ME,
+  "Móvil Seguridad", "Ambulancia", "Equipo Terreno"
+];
+
+const SIMULACRO_OPERADORES_RAPIDOS = [
+  ...OPERADORES_EMERGENCIA.map(o => o.label),
+  ...OPERADORES_CMU
+];
+
+const CORRELATIVO_SIMULACRO_KEY = 'grrd_simulacro_correlativo_actual';
 
 let personaCounter = 0;
 let isGeneratingPDF = false;
 let pdfBlobActual = null;
 let numeroProcedimientoActual = null;
 
-// ==================== TIEMPOS Y DURACIÓN ====================
+// ==================== RESUMEN DE NOMBRE (INICIAL PRIMER NOMBRE + APELLIDO) ====================
+function formatearNombreInicialApellido(nombreCompleto) {
+  const limpio = (nombreCompleto || '').trim().replace(/\s+/g, ' ');
+  if (!limpio) return 'Anónimo';
+  const partes = limpio.split(' ');
+  if (partes.length === 1) return partes[0];
+  const primerNombre = partes[0];
+  const primerApellido = partes[1];
+  const inicial = primerNombre.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '').charAt(0).toUpperCase();
+  if (!inicial) return limpio;
+  return `${inicial}. ${primerApellido}`;
+}
+
+function formatearListaNombresInicialApellido(texto) {
+  const limpio = (texto || '').trim();
+  if (!limpio) return '';
+  return limpio
+    .split(',')
+    .map(item => item.trim())
+    .filter(Boolean)
+    .map(item => {
+      // Si viene con prefijo tipo "OC:01 Héctor Vásquez", conserva el prefijo y resume el nombre
+      const matchOc = item.match(/^(OC:\d+\s+)(.+)$/i);
+      if (matchOc) {
+        return `${matchOc[1]}${formatearNombreInicialApellido(matchOc[2])}`;
+      }
+      // Evita resumir etiquetas genéricas o vehículos
+      if (/^(ME-\d+|Móvil\b|Ambulancia\b|Equipo\b|Camión\b|Dron\b|Bomba\b|Radio\b)/i.test(item)) {
+        return item;
+      }
+      return formatearNombreInicialApellido(item);
+    })
+    .join(', ');
+}
+
+// ==================== CORRELATIVO SIMULACRO ====================
+function formatearCorrelativoSimulacro(num) {
+  return `SIM-${String(Math.max(1, Number(num) || 1)).padStart(4, '0')}`;
+}
+
+function obtenerCorrelativoSimulacroActual() {
+  try {
+    const guardado = parseInt(localStorage.getItem(CORRELATIVO_SIMULACRO_KEY) || '0', 10);
+    return guardado > 0 ? guardado : 1;
+  } catch (e) {
+    return 1;
+  }
+}
+
+function guardarCorrelativoSimulacro(num) {
+  try {
+    localStorage.setItem(CORRELATIVO_SIMULACRO_KEY, String(Math.max(1, num)));
+  } catch (e) {
+    console.warn('No se pudo guardar correlativo de simulacro:', e);
+  }
+}
+
+function asignarCorrelativoSimulacroSiVacio() {
+  const inputNum = document.getElementById('nombre-pdf');
+  if (!inputNum) return;
+  if (!inputNum.value.trim()) {
+    inputNum.value = formatearCorrelativoSimulacro(obtenerCorrelativoSimulacroActual());
+  }
+  inputNum.classList.remove('error');
+}
+
+function asignarSiguienteCorrelativoSimulacro() {
+  const siguiente = obtenerCorrelativoSimulacroActual() + 1;
+  guardarCorrelativoSimulacro(siguiente);
+  const inputNum = document.getElementById('nombre-pdf');
+  if (inputNum) {
+    inputNum.value = formatearCorrelativoSimulacro(siguiente);
+    inputNum.classList.remove('error');
+  }
+  mostrarToast(`🔢 Correlativo asignado: ${formatearCorrelativoSimulacro(siguiente)}`);
+}
+
+// ==================== CÓDIGOS DINÁMICOS DE 3 DÍGITOS (I-, T-, RP-, B-) ====================
+function crearItemCodigo(prefijo, permitirEliminar = false, autofoco = false) {
+  const box = document.createElement('div');
+  box.className = 'codigo-prefijo-box';
+
+  const badge = document.createElement('span');
+  badge.className = 'codigo-prefijo-badge';
+  badge.textContent = prefijo;
+
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'codigo-digitos-input';
+  input.dataset.prefijo = prefijo;
+  input.maxLength = 3;
+  input.inputMode = 'numeric';
+  input.placeholder = '000';
+  input.addEventListener('input', function() {
+    this.value = this.value.replace(/\D/g, '').slice(0, 3);
+  });
+
+  box.appendChild(badge);
+  box.appendChild(input);
+
+  if (permitirEliminar) {
+    const btnQuitar = document.createElement('button');
+    btnQuitar.type = 'button';
+    btnQuitar.className = 'btn-quitar-codigo';
+    btnQuitar.title = 'Quitar campo';
+    btnQuitar.textContent = '✕';
+    btnQuitar.onclick = () => box.remove();
+    box.appendChild(btnQuitar);
+  }
+
+  return { box, input };
+}
+
+function agregarCodigoEnGrupo(grupoId, autofoco = false) {
+  const grupo = document.getElementById(grupoId);
+  if (!grupo) return;
+  const prefijo = grupo.dataset.prefijo || '';
+  const btnAgregar = grupo.querySelector('.btn-agregar-codigo');
+  const cantidadActual = grupo.querySelectorAll('.codigo-prefijo-box').length;
+  const { box, input } = crearItemCodigo(prefijo, cantidadActual > 0, autofoco);
+
+  if (btnAgregar) {
+    grupo.insertBefore(box, btnAgregar);
+  } else {
+    grupo.appendChild(box);
+  }
+
+  if (autofoco) {
+    input.focus();
+  }
+}
+
+function inicializarGruposCodigosDinamicos() {
+  ['res-segpub-grupo', 'res-transito-grupo', 'res-carabineros-grupo', 'res-bomberos-grupo'].forEach(grupoId => {
+    const grupo = document.getElementById(grupoId);
+    if (!grupo) return;
+    grupo.innerHTML = '';
+
+    const btnAgregar = document.createElement('button');
+    btnAgregar.type = 'button';
+    btnAgregar.className = 'btn-agregar-codigo';
+    btnAgregar.textContent = '+ Agregar';
+    btnAgregar.onclick = () => agregarCodigoEnGrupo(grupoId, true);
+    grupo.appendChild(btnAgregar);
+
+    agregarCodigoEnGrupo(grupoId, false);
+  });
+}
+
+function obtenerCodigosGrupo(grupoId) {
+  const grupo = document.getElementById(grupoId);
+  if (!grupo) return 'No';
+  const codigos = Array.from(grupo.querySelectorAll('.codigo-digitos-input'))
+    .map(input => {
+      const digitos = input.value.replace(/\D/g, '').trim();
+      const prefijo = input.dataset.prefijo || '';
+      return digitos ? `${prefijo}${digitos}` : '';
+    })
+    .filter(Boolean);
+  return codigos.length > 0 ? codigos.join(', ') : 'No';
+}
+
+// ==================== BOTONES RECURSOS GENERALES ====================
+function inicializarRecursosBotones() {
+  const meContainer = document.getElementById('res-emergencias-vehiculo-chips');
+  if (meContainer) {
+    meContainer.innerHTML = '';
+    MOVILES_ME.forEach(me => {
+      const chip = document.createElement('div');
+      chip.className = 'chip me-chip';
+      chip.dataset.val = me;
+      chip.textContent = me;
+      chip.onclick = () => chip.classList.toggle('active');
+      meContainer.appendChild(chip);
+    });
+  }
+
+  const opContainer = document.getElementById('res-emergencias-operador-chips');
+  if (opContainer) {
+    opContainer.innerHTML = '';
+    OPERADORES_EMERGENCIA.forEach(op => {
+      const chip = document.createElement('div');
+      chip.className = 'chip';
+      chip.dataset.val = op.val;
+      chip.textContent = op.label;
+      chip.title = op.val;
+      chip.onclick = () => chip.classList.toggle('active');
+      opContainer.appendChild(chip);
+    });
+  }
+
+  const cmuContainer = document.getElementById('res-cmu-chips');
+  if (cmuContainer) {
+    cmuContainer.innerHTML = '';
+    OPERADORES_CMU.forEach(op => {
+      const chip = document.createElement('div');
+      chip.className = 'chip';
+      chip.dataset.val = op;
+      chip.textContent = op;
+      chip.onclick = () => chip.classList.toggle('active');
+      cmuContainer.appendChild(chip);
+    });
+  }
+
+  const ambContainer = document.getElementById('ambulancia-chips');
+  if (ambContainer) {
+    ambContainer.innerHTML = '';
+    AMBULANCIAS_OPCIONES.forEach(amb => {
+      const chip = document.createElement('div');
+      chip.className = 'chip';
+      chip.dataset.val = amb;
+      chip.textContent = amb;
+      chip.onclick = () => {
+        chip.classList.toggle('active');
+        const otraContainer = document.getElementById('ambulancia-otra-container');
+        const todasSel = getChipsSeleccionados('ambulancia-chips');
+        if (todasSel.includes('Otras')) {
+          otraContainer.style.display = 'block';
+          if (chip.classList.contains('active') && amb === 'Otras') {
+            document.getElementById('ambulancia-otra').focus();
+          }
+        } else {
+          otraContainer.style.display = 'none';
+          document.getElementById('ambulancia-otra').value = '';
+        }
+      };
+      ambContainer.appendChild(chip);
+    });
+  }
+}
+
+// ==================== SIMULACRO DE EMERGENCIAS ====================
+function esSimulacroSeleccionado() {
+  const procInput = document.getElementById('proc-trigger');
+  const valor = (procInput?.dataset?.valorSeleccionado || procInput?.value || '').trim().toLowerCase();
+  return valor === 'simulacro de emergencias';
+}
+
+function inicializarSimulacroUI() {
+  const vehContainer = document.getElementById('sim-vehiculos-chips');
+  const opContainer = document.getElementById('sim-operadores-chips');
+
+  if (vehContainer) {
+    vehContainer.innerHTML = '';
+    SIMULACRO_VEHICULOS_RAPIDOS.forEach(veh => {
+      const chip = document.createElement('div');
+      chip.className = 'chip simulacro-chip';
+      if (MOVILES_ME.includes(veh)) chip.classList.add('me-chip');
+      chip.dataset.val = veh;
+      chip.textContent = veh;
+      chip.onclick = () => chip.classList.toggle('active');
+      vehContainer.appendChild(chip);
+    });
+  }
+
+  if (opContainer) {
+    opContainer.innerHTML = '';
+    SIMULACRO_OPERADORES_RAPIDOS.forEach(op => {
+      const chip = document.createElement('div');
+      chip.className = 'chip simulacro-chip';
+      chip.dataset.val = op;
+      chip.textContent = op;
+      chip.onclick = () => chip.classList.toggle('active');
+      opContainer.appendChild(chip);
+    });
+  }
+}
+
+function actualizarVisibilidadSimulacro() {
+  const section = document.getElementById('simulacro-section');
+  const secFecha = document.getElementById('sec-fecha-tiempos-ubicacion');
+  const secVia = document.getElementById('sec-caracteristicas-via');
+  const secRecursos = document.getElementById('sec-recursos-asignados');
+  const itemTransito = document.getElementById('res-item-transito');
+  const itemCarabineros = document.getElementById('res-item-carabineros');
+  const itemBomberos = document.getElementById('res-item-bomberos');
+  const secDirecciones = document.getElementById('sec-direcciones-municipales');
+  const secDescripcion = document.getElementById('sec-descripcion-hecho');
+  const secPersonas = document.getElementById('sec-datos-personales');
+  const btnCorrelativo = document.getElementById('btn-correlativo-sim');
+  const inputNumProc = document.getElementById('nombre-pdf');
+
+  const esSim = esSimulacroSeleccionado();
+
+  if (section) {
+    section.style.display = esSim ? 'block' : 'none';
+    if (esSim) {
+      const simFecha = document.getElementById('sim-fecha');
+      const simHora = document.getElementById('sim-hora');
+      if (simFecha && !simFecha.value) {
+        simFecha.value = document.getElementById('fecha')?.value || new Date().toISOString().split('T')[0];
+      }
+      if (simHora && !simHora.value) {
+        simHora.value = obtenerHoraActualHHMM();
+      }
+    }
+  }
+
+  if (btnCorrelativo) {
+    btnCorrelativo.style.display = esSim ? 'inline-block' : 'none';
+  }
+
+  if (inputNumProc) {
+    if (esSim) {
+      asignarCorrelativoSimulacroSiVacio();
+    } else if (/^SIM-\d+$/i.test(inputNumProc.value.trim())) {
+      inputNumProc.value = '';
+    }
+  }
+
+  if (secFecha) secFecha.style.display = esSim ? 'none' : 'block';
+  if (secVia) secVia.style.display = esSim ? 'none' : 'block';
+  if (secRecursos) secRecursos.style.display = esSim ? 'none' : 'block';
+  if (itemTransito) itemTransito.style.display = esSim ? 'none' : 'block';
+  if (itemCarabineros) itemCarabineros.style.display = esSim ? 'none' : 'block';
+  if (itemBomberos) itemBomberos.style.display = esSim ? 'none' : 'block';
+  if (secDirecciones) secDirecciones.style.display = esSim ? 'none' : 'block';
+  if (secDescripcion) secDescripcion.style.display = esSim ? 'none' : 'block';
+  if (secPersonas) secPersonas.style.display = esSim ? 'none' : 'block';
+}
+
+function obtenerDatosSimulacro() {
+  if (!esSimulacroSeleccionado()) return null;
+
+  const comunidad = document.getElementById('sim-comunidad')?.value.trim() || 'No especificado';
+  const direccion = document.getElementById('sim-direccion')?.value.trim() || 'No registrada';
+  const fechaRaw = document.getElementById('sim-fecha')?.value || '';
+  const fecha = fechaRaw ? fechaRaw.split('-').reverse().join('/') : '--/--/----';
+  const hora = document.getElementById('sim-hora')?.value || '--:--';
+  const responsableRaw = document.getElementById('sim-responsable')?.value.trim() || '';
+  const responsable = responsableRaw ? formatearNombreInicialApellido(responsableRaw) : 'No especificado';
+  const telefono = document.getElementById('sim-telefono')?.value.trim() || 'No registrado';
+  const personasAproxRaw = document.getElementById('sim-personas-aprox')?.value.trim();
+  const personasAprox = personasAproxRaw !== '' ? personasAproxRaw : 'No especificado';
+  const asisteGrrd = document.getElementById('sim-asiste-grrd')?.value || 'NO';
+  const presenciaTransito = document.getElementById('sim-presencia-transito')?.value || 'NO';
+  const presenciaSegPub = document.getElementById('sim-presencia-segpub')?.value || 'NO';
+
+  const vehChips = getChipsSeleccionados('sim-vehiculos-chips');
+  const vehExtra = document.getElementById('sim-vehiculos-extra')?.value.trim() || '';
+  const vehiculosLista = [...vehChips];
+  if (vehExtra) vehiculosLista.push(vehExtra);
+  const vehiculos = vehiculosLista.length > 0 ? vehiculosLista.join(', ') : 'No especificado';
+
+  const opChips = getChipsSeleccionados('sim-operadores-chips');
+  const opExtra = document.getElementById('sim-operadores-extra')?.value.trim() || '';
+  const operadoresLista = [...opChips];
+  if (opExtra) operadoresLista.push(opExtra);
+  const operadores = operadoresLista.length > 0
+    ? operadoresLista.map(o => formatearListaNombresInicialApellido(o)).join(', ')
+    : 'No especificado';
+
+  const observaciones = document.getElementById('sim-observaciones')?.value.trim() || 'Sin observaciones adicionales.';
+
+  return {
+    comunidad,
+    direccion,
+    fecha,
+    hora,
+    responsable,
+    telefono,
+    personasAprox,
+    asisteGrrd,
+    presenciaTransito,
+    presenciaSegPub,
+    vehiculos,
+    operadores,
+    observaciones
+  };
+}
+
+function limpiarCamposSimulacro() {
+  const section = document.getElementById('simulacro-section');
+  if (section) section.style.display = 'none';
+
+  [
+    'sim-comunidad', 'sim-direccion', 'sim-fecha', 'sim-hora',
+    'sim-responsable', 'sim-telefono', 'sim-personas-aprox',
+    'sim-vehiculos-extra', 'sim-operadores-extra', 'sim-observaciones'
+  ].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+
+  const asisteGrrd = document.getElementById('sim-asiste-grrd');
+  if (asisteGrrd) asisteGrrd.value = 'SÍ';
+  const presTrans = document.getElementById('sim-presencia-transito');
+  if (presTrans) presTrans.value = 'NO';
+  const presSeg = document.getElementById('sim-presencia-segpub');
+  if (presSeg) presSeg.value = 'NO';
+
+  document.querySelectorAll('#sim-vehiculos-chips .chip, #sim-operadores-chips .chip')
+    .forEach(c => c.classList.remove('active'));
+}
+
+// ==================== TIEMPOS Y DURACIÓN (T1 / T2) ====================
 function obtenerHoraActualHHMM() {
   return new Date().toTimeString().slice(0, 5);
 }
@@ -842,16 +1482,15 @@ function setHoraActual(inputId) {
   actualizarDuracion();
 }
 
-function calcularDuracionTexto(horaInicio, horaTermino) {
-  if (!horaInicio || !horaTermino) return 'No calculable';
+function calcularDuracionTexto(horaInicio, horaFin) {
+  if (!horaInicio || !horaFin) return 'No calculable';
   const [hIni, mIni] = horaInicio.split(':').map(Number);
-  const [hFin, mFin] = horaTermino.split(':').map(Number);
+  const [hFin, mFin] = horaFin.split(':').map(Number);
   if ([hIni, mIni, hFin, mFin].some(Number.isNaN)) return 'No calculable';
 
   let inicioMin = hIni * 60 + mIni;
   let finMin = hFin * 60 + mFin;
 
-  // Si termina al día siguiente (ej. 23:45 a 00:30)
   if (finMin < inicioMin) {
     finMin += 24 * 60;
   }
@@ -869,15 +1508,22 @@ function calcularDuracionTexto(horaInicio, horaTermino) {
 
 function actualizarDuracion() {
   const inicio = document.getElementById('hora-inicio')?.value || '';
+  const llegada = document.getElementById('hora-llegada')?.value || '';
   const termino = document.getElementById('hora-termino')?.value || '';
-  const el = document.getElementById('duracion-valor');
-  if (el) {
-    el.textContent = calcularDuracionTexto(inicio, termino);
+
+  const elT1 = document.getElementById('t1-valor');
+  if (elT1) {
+    elT1.textContent = calcularDuracionTexto(inicio, llegada);
+  }
+
+  const elT2 = document.getElementById('t2-valor');
+  if (elT2) {
+    elT2.textContent = calcularDuracionTexto(llegada, termino);
   }
 }
 
 function inicializarListenersTiempos() {
-  ['hora-inicio', 'hora-termino'].forEach(id => {
+  ['hora-inicio', 'hora-llegada', 'hora-termino'].forEach(id => {
     const el = document.getElementById(id);
     if (el) {
       el.addEventListener('input', actualizarDuracion);
@@ -893,13 +1539,11 @@ function toggleDropdown(listId) {
 }
 
 function inicializarDropdowns() {
-  console.log('🔧 Inicializando dropdowns...');
   const dropdowns = [
     { listId: 'proc-list', inputId: 'proc-trigger', opciones: PROCEDIMIENTOS, buscable: true },
     { listId: 'calzada-list', inputId: 'calzada-trigger', opciones: CALZADA_OPCIONES, buscable: false },
     { listId: 'pista-list', inputId: 'pista-trigger', opciones: PISTA_OPCIONES, buscable: false },
-    { listId: 'transit-list', inputId: 'transit-trigger', opciones: TRANSIT_OPCIONES, buscable: false },
-    { listId: 'ambulancia-list', inputId: 'ambulancia-trigger', opciones: AMBULANCIAS_OPCIONES, buscable: false }
+    { listId: 'transit-list', inputId: 'transit-trigger', opciones: TRANSIT_OPCIONES, buscable: false }
   ];
 
   dropdowns.forEach(({ listId, inputId, opciones, buscable }) => {
@@ -945,15 +1589,8 @@ function inicializarDropdowns() {
           list.style.display = 'none';
           input.dataset.valorSeleccionado = item;
 
-          if (inputId === 'ambulancia-trigger') {
-            const otraContainer = document.getElementById('ambulancia-otra-container');
-            if (item === 'Otras') {
-              otraContainer.style.display = 'block';
-              document.getElementById('ambulancia-otra').focus();
-            } else {
-              otraContainer.style.display = 'none';
-              document.getElementById('ambulancia-otra').value = '';
-            }
+          if (inputId === 'proc-trigger') {
+            actualizarVisibilidadSimulacro();
           }
         };
         list.appendChild(div);
@@ -978,6 +1615,9 @@ function inicializarDropdowns() {
         }
         renderOpciones(input.value);
         list.style.display = 'block';
+        if (inputId === 'proc-trigger') {
+          actualizarVisibilidadSimulacro();
+        }
       };
 
       input.onkeydown = (e) => {
@@ -998,6 +1638,9 @@ function inicializarDropdowns() {
         setTimeout(() => {
           if (input.value !== input.dataset.valorSeleccionado) {
             input.value = input.dataset.valorSeleccionado || '';
+          }
+          if (inputId === 'proc-trigger') {
+            actualizarVisibilidadSimulacro();
           }
         }, 200);
       };
@@ -1026,7 +1669,6 @@ function inicializarDireccionesMunicipales() {
     chip.onclick = () => chip.classList.toggle('active');
     container.appendChild(chip);
   });
-  console.log(`✅ ${DIRECCIONES_MUNICIPALES.length} direcciones municipales cargadas`);
 }
 
 document.addEventListener('click', function(e) {
@@ -1037,15 +1679,18 @@ document.addEventListener('click', function(e) {
 
 // ==================== INICIALIZACIÓN ====================
 function inicializarApp() {
-  console.log('🚀 Inicializando app...');
   inicializarDropdowns();
   inicializarDireccionesMunicipales();
+  inicializarGruposCodigosDinamicos();
+  inicializarRecursosBotones();
+  inicializarSimulacroUI();
   inicializarListenersTiempos();
+  actualizarVisibilidadSimulacro();
+  actualizarBarraPersonas();
   const now = new Date();
   document.getElementById('fecha').value = now.toISOString().split('T')[0];
   document.getElementById('hora-creacion').value = now.toTimeString().slice(0, 5);
   actualizarDuracion();
-  console.log('✅ App inicializada');
 }
 
 if (document.readyState === 'loading') {
@@ -1075,22 +1720,36 @@ function getChipsSeleccionados(groupId) {
 }
 
 // ==================== PERSONAS ====================
+function actualizarBarraPersonas() {
+  const container = document.getElementById('personas-container');
+  const footerBar = document.getElementById('personas-footer-bar');
+  if (!container || !footerBar) return;
+  footerBar.style.display = container.querySelectorAll('.persona-card').length > 0 ? 'flex' : 'none';
+}
+
 function addPersona(tipo) {
   personaCounter++;
   const id = personaCounter;
   const container = document.getElementById('personas-container');
   const card = document.createElement('div');
-  card.className = `persona-card ${tipo.toLowerCase()}`;
+  const tipoClase = tipo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  card.className = `persona-card ${tipoClase}`;
   card.id = `persona-${id}`;
   card.dataset.tipo = tipo;
 
-  const tipoIcono = tipo === 'LESIONADO' ? '🩹' : tipo === 'PROPIETARIO' ? '🏠' : '⚠️';
+  const tipoIcono = tipo === 'LESIONADO'
+    ? '🩹'
+    : tipo === 'PROPIETARIO'
+      ? '🏠'
+      : tipo === 'ACOMPAÑANTE'
+        ? '🤝'
+        : '⚠️';
 
   let camposDatosHTML = `
     <div style="display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap;">
       <div style="flex: 1; min-width: 150px;">
         <label>NOMBRE</label>
-        <input type="text" id="persona-nombre-${id}" placeholder="Nombre completo" style="font-size: 13px;">
+        <input type="text" id="persona-nombre-${id}" placeholder="Nombre y apellido" style="font-size: 13px;">
       </div>
       <div style="flex: 1; min-width: 120px;">
         <label>RUT</label>
@@ -1153,17 +1812,22 @@ function addPersona(tipo) {
 
   card.innerHTML = `
     <div class="persona-header">
-      <span class="persona-tipo-badge ${tipo.toLowerCase()}">${tipoIcono} ${tipo}</span>
-      <button style="background: #e74c3c; color: white; border: none; border-radius: 20px; padding: 5px 12px; cursor: pointer; font-size: 11px;" onclick="eliminarPersona(this)">Eliminar</button>
+      <span class="persona-tipo-badge ${tipoClase}">${tipoIcono} ${tipo}</span>
+      <div class="persona-header-actions">
+        <button type="button" class="btn-persona-add-mini" onclick="addPersona('${tipo}')">+ Otro ${tipo.toLowerCase()}</button>
+        <button type="button" style="background: #e74c3c; color: white; border: none; border-radius: 20px; padding: 5px 12px; cursor: pointer; font-size: 11px;" onclick="eliminarPersona(this)">Eliminar</button>
+      </div>
     </div>
     ${bodyHTML}
   `;
   container.appendChild(card);
+  actualizarBarraPersonas();
 }
 
 function eliminarPersona(btn) {
   if (confirm('¿Eliminar este registro?')) {
     btn.closest('.persona-card').remove();
+    actualizarBarraPersonas();
   }
 }
 
@@ -1185,12 +1849,16 @@ function previewPersonaFoto(id) {
 
 // ==================== UTILIDADES ====================
 function getAmbulancia() {
-  const selectValue = document.getElementById('ambulancia-trigger').value;
-  if (selectValue === 'Otras') {
-    const otraVal = document.getElementById('ambulancia-otra').value.trim();
-    return otraVal || 'Otras (no especificada)';
-  }
-  return selectValue || 'No';
+  const seleccionadas = getChipsSeleccionados('ambulancia-chips');
+  if (seleccionadas.length === 0) return 'No';
+  const otraVal = document.getElementById('ambulancia-otra').value.trim();
+  const lista = seleccionadas.map(item => {
+    if (item === 'Otras') {
+      return otraVal ? `Otras (${otraVal})` : 'Otras (no especificada)';
+    }
+    return item;
+  });
+  return lista.join(', ');
 }
 
 function mostrarToast(mensaje, color = '#1664c0') {
@@ -1204,7 +1872,14 @@ function mostrarToast(mensaje, color = '#1664c0') {
 // ==================== VALIDACIONES ====================
 function validarFormulario() {
   let isValid = true;
-  const requiredFields = ['proc-trigger', 'fecha', 'hora-creacion', 'direccion', 'nombre-pdf'];
+  const esSim = esSimulacroSeleccionado();
+  if (esSim) {
+    asignarCorrelativoSimulacroSiVacio();
+  }
+  const requiredFields = esSim
+    ? ['proc-trigger', 'nombre-pdf']
+    : ['proc-trigger', 'fecha', 'hora-creacion', 'direccion', 'nombre-pdf'];
+
   requiredFields.forEach(id => {
     const element = document.getElementById(id);
     if (!element.value.trim()) {
@@ -1238,7 +1913,8 @@ async function generarInformeFinal() {
     const doc = new jsPDF({ unit: 'mm', format: 'legal', orientation: 'portrait', compress: true });
     const pageW = doc.internal.pageSize.getWidth();
     const pageH = doc.internal.pageSize.getHeight();
-    const margin = 18;
+    const margin = 16;
+    const contentW = pageW - margin * 2;
     const azul = [22, 100, 192];
 
     let pageNum = 1;
@@ -1246,22 +1922,95 @@ async function generarInformeFinal() {
     let totalPages = 1 + (fotos.length > 0 ? Math.ceil(Math.min(fotos.length, 15) / 2) : 0);
 
     function dibujarCabecera(paginaActual, totalPaginas, logoImg) {
-      const ALTO_CABECERA = 32;
+      const ALTO_CABECERA = 34;
       doc.setFillColor(...azul);
       doc.rect(0, 0, pageW, ALTO_CABECERA, 'F');
-      if (logoImg) doc.addImage(logoImg, 'JPEG', 8, 5, 16, 14);
+      if (logoImg) doc.addImage(logoImg, 'JPEG', 10, 6, 17, 15);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10);
+      doc.setFontSize(10.5);
       doc.setTextColor(255, 255, 255);
-      doc.text('MUNICIPALIDAD DE LAS CONDES', 28, 12);
-      doc.setFontSize(7);
-      doc.setTextColor(200, 200, 220);
-      doc.text('Depto. Gestión de Riesgos y Desastres', 28, 16);
-      doc.setFontSize(12);
+      doc.text('MUNICIPALIDAD DE LAS CONDES', 31, 13);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(220, 232, 248);
+      doc.text('Depto. Gestión de Riesgos y Desastres', 31, 18);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(13);
       doc.setTextColor(255, 255, 255);
-      doc.text(' GRRD INFORME DE EMERGENCIA', pageW / 2, 25, { align: 'center' });
-      doc.setFontSize(7);
-      doc.text(`Pág. ${paginaActual} / ${totalPaginas}`, pageW - 15, 8, { align: 'center' });
+      doc.text('GRRD INFORME DE EMERGENCIA', pageW / 2, 27, { align: 'center' });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.text(`Pág. ${paginaActual} / ${totalPaginas}`, pageW - 16, 10, { align: 'right' });
+    }
+
+    function dibujarEncabezadoSeccion(titulo, posY, colorRGB = azul) {
+      if (posY + 18 > pageH - 18) {
+        doc.addPage();
+        pageNum++;
+        dibujarCabecera(pageNum, totalPages, logoBase64);
+        posY = 44;
+      }
+      doc.setFillColor(colorRGB[0], colorRGB[1], colorRGB[2]);
+      doc.rect(margin, posY, 3, 6.5, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.5);
+      doc.setTextColor(colorRGB[0], colorRGB[1], colorRGB[2]);
+      doc.text(titulo, margin + 5.5, posY + 4.8);
+      doc.setDrawColor(215, 222, 232);
+      doc.setLineWidth(0.35);
+      doc.line(margin, posY + 8.5, pageW - margin, posY + 8.5);
+      return posY + 10.5;
+    }
+
+    function dibujarTablaFilas(filas, posY, anchoColEtiqueta = 60) {
+      const lineHeight = 4.6;
+      const paddingTop = 2.6;
+      const paddingBottom = 2.6;
+      const anchoValor = contentW - anchoColEtiqueta - 6;
+
+      filas.forEach((fila, idx) => {
+        const sepIdx = fila.indexOf(':');
+        if (sepIdx === -1) return;
+        const etiqueta = fila.substring(0, sepIdx + 1).trim();
+        const valor = fila.substring(sepIdx + 1).trim() || '---';
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        const lineasValor = doc.splitTextToSize(valor, anchoValor);
+        const altoFila = Math.max(8, paddingTop + lineasValor.length * lineHeight + paddingBottom);
+
+        if (posY + altoFila > pageH - 18) {
+          doc.addPage();
+          pageNum++;
+          dibujarCabecera(pageNum, totalPages, logoBase64);
+          posY = 44;
+        }
+
+        if (idx % 2 === 0) {
+          doc.setFillColor(246, 248, 252);
+          doc.rect(margin, posY, contentW, altoFila, 'F');
+        }
+
+        doc.setDrawColor(232, 236, 244);
+        doc.setLineWidth(0.2);
+        doc.line(margin, posY + altoFila, pageW - margin, posY + altoFila);
+
+        const textoBaselineY = posY + paddingTop + 3.4;
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.5);
+        doc.setTextColor(45, 58, 75);
+        doc.text(etiqueta, margin + 3, textoBaselineY);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.setTextColor(26, 38, 52);
+        doc.text(lineasValor, margin + anchoColEtiqueta, textoBaselineY, { lineHeightFactor: 1.32 });
+
+        posY += altoFila;
+      });
+
+      return posY + 5;
     }
 
     let logoBase64 = null;
@@ -1276,304 +2025,317 @@ async function generarInformeFinal() {
     } catch(e) { console.error('Error cargando logo:', e); }
 
     dibujarCabecera(1, totalPages, logoBase64);
-    let y = 46;
+    let y = 44;
 
+    const esSim = esSimulacroSeleccionado();
     const subcat = document.getElementById('proc-trigger').value || 'No especificado';
     const numero = document.getElementById('nombre-pdf').value.trim() || 'SIN_NUM';
     numeroProcedimientoActual = numero;
-    const fecha = document.getElementById('fecha').value.split('-').reverse().join('/');
+    const fecha = document.getElementById('fecha').value ? document.getElementById('fecha').value.split('-').reverse().join('/') : '--/--/----';
     const horaInicio = document.getElementById('hora-inicio').value || '--:--';
+    const horaLlegada = document.getElementById('hora-llegada').value || '--:--';
     const horaCreacion = document.getElementById('hora-creacion').value || '--:--';
     const horaTermino = document.getElementById('hora-termino').value || '--:--';
-    const duracionTotal = calcularDuracionTexto(
+    const tiempoT1 = calcularDuracionTexto(
       document.getElementById('hora-inicio').value,
+      document.getElementById('hora-llegada').value
+    );
+    const tiempoT2 = calcularDuracionTexto(
+      document.getElementById('hora-llegada').value,
       document.getElementById('hora-termino').value
     );
     const dir = document.getElementById('direccion').value || 'No registrada';
     const calzada = document.getElementById('calzada-trigger').value || 'No especificado';
     const pista = document.getElementById('pista-trigger').value || 'No especificado';
     const transitText = document.getElementById('transit-trigger').value || 'No especificado';
-    const segpub = document.getElementById('res-segpub').value || 'No';
-    const transito = document.getElementById('res-transito').value || 'No';
-    const carab = document.getElementById('res-carabineros').value || 'No';
-    const bomberos = document.getElementById('res-bomberos').value || 'No';
-    const profesionalMedico = document.getElementById('res-profesional-medico').value || 'No';
-    const emergenciasVeh = document.getElementById('res-emergencias-vehiculo').value;
-    const emergenciasOp = document.getElementById('res-emergencias-operador').value;
-    const emergenciasText = emergenciasVeh !== 'No' ? emergenciasVeh + (emergenciasOp ? ` (${emergenciasOp})` : '') : 'No';
-    const cmu = document.getElementById('res-cmu').value;
+    const segpub = obtenerCodigosGrupo('res-segpub-grupo');
+    const transito = obtenerCodigosGrupo('res-transito-grupo');
+    const carab = obtenerCodigosGrupo('res-carabineros-grupo');
+    const bomberos = obtenerCodigosGrupo('res-bomberos-grupo');
+    const profesionalMedicoRaw = document.getElementById('res-profesional-medico').value.trim();
+    const profesionalMedico = profesionalMedicoRaw ? formatearListaNombresInicialApellido(profesionalMedicoRaw) : 'No';
+
+    const vehiculosSel = getChipsSeleccionados('res-emergencias-vehiculo-chips');
+    const operadoresSel = getChipsSeleccionados('res-emergencias-operador-chips').map(op => formatearListaNombresInicialApellido(op));
+    let emergenciasText = 'No';
+    if (vehiculosSel.length > 0 && operadoresSel.length > 0) {
+      emergenciasText = `${vehiculosSel.join(', ')} (${operadoresSel.join(', ')})`;
+    } else if (vehiculosSel.length > 0) {
+      emergenciasText = vehiculosSel.join(', ');
+    } else if (operadoresSel.length > 0) {
+      emergenciasText = operadoresSel.join(', ');
+    }
+
+    const cmuSel = getChipsSeleccionados('res-cmu-chips').map(op => formatearNombreInicialApellido(op));
+    const cmu = cmuSel.length > 0 ? cmuSel.join(', ') : 'No';
+
     const ambulancia = getAmbulancia();
     const desc = document.getElementById('descripcion').value || 'Sin descripción.';
-    const direccionesParticipantes = getChipsSeleccionados('direcciones-chips');
+    const direccionesParticipantes = esSim ? [] : getChipsSeleccionados('direcciones-chips');
+    const datosSimulacro = obtenerDatosSimulacro();
 
     // ===== DATOS DEL PROCEDIMIENTO =====
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.setTextColor(80, 90, 110);
-    doc.text('DATOS DEL PROCEDIMIENTO:', margin, y);
-    y += 5;
-    doc.setDrawColor(100, 100, 120);
-    doc.line(margin, y - 2, pageW - margin, y - 2);
+    y = dibujarEncabezadoSeccion('DATOS DEL PROCEDIMIENTO', y, azul);
 
-    const campos = [
-      `Procedimiento: ${subcat}`,
-      `N° Procedimiento: ${numero}`,
-      `Fecha: ${fecha}`,
-      `Hora Inicio (WhatsApp): ${horaInicio}`,
-      `Hora Creación Informe: ${horaCreacion}`,
-      `Hora Término: ${horaTermino}`,
-      `Duración Total: ${duracionTotal}`,
-      `Dirección: ${dir}`,
-      `Calzada: ${calzada}`,
-      `Tránsito: ${transitText}`,
-      `Pistas: ${pista}`
-    ];
+    const campos = esSim
+      ? [
+          `Procedimiento: ${subcat}`,
+          `N° Procedimiento: ${numero}`
+        ]
+      : [
+          `Procedimiento: ${subcat}`,
+          `N° Procedimiento: ${numero}`,
+          `Fecha: ${fecha}`,
+          `Hora Inicio (WhatsApp): ${horaInicio}`,
+          `Hora de llegada: ${horaLlegada}`,
+          `Hora Creación Informe: ${horaCreacion}`,
+          `Hora Término: ${horaTermino}`,
+          `T1= ${tiempoT1}`,
+          `T2= ${tiempoT2}`,
+          `Dirección: ${dir}`,
+          `Calzada: ${calzada}`,
+          `Tránsito: ${transitText}`,
+          `Pistas: ${pista}`
+        ];
 
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    doc.setTextColor(50, 60, 75);
-    for(let campo of campos) {
-      let parts = campo.split(':');
-      if(parts.length >= 2) {
-        doc.setFont('helvetica', 'bold');
-        doc.text(parts[0] + ':', margin, y);
-        doc.setFont('helvetica', 'normal');
-        let valor = parts.slice(1).join(':');
-        let wrap = doc.splitTextToSize(valor, pageW - margin - 52);
-        doc.text(wrap, margin + 46, y);
-        y += Math.max(3.5, wrap.length * 3);
-      }
+    y = dibujarTablaFilas(campos, y, 56);
+
+    // ===== DETALLES DE SIMULACRO (SI APLICA) =====
+    if (datosSimulacro) {
+      y = dibujarEncabezadoSeccion('DETALLES DEL SIMULACRO DE EMERGENCIAS', y, [91, 70, 184]);
+
+      const camposSim = [
+        `Comunidad o edificio: ${datosSimulacro.comunidad}`,
+        `Dirección: ${datosSimulacro.direccion}`,
+        `Fecha: ${datosSimulacro.fecha}`,
+        `Hora: ${datosSimulacro.hora}`,
+        `Responsable: ${datosSimulacro.responsable}`,
+        `Teléfono: ${datosSimulacro.telefono}`,
+        `Personas aprox.: ${datosSimulacro.personasAprox}`,
+        `Asiste GG.RR. y DD.: ${datosSimulacro.asisteGrrd}`,
+        `Presencia Tránsito: ${datosSimulacro.presenciaTransito}`,
+        `Presencia Seguridad Pública: ${datosSimulacro.presenciaSegPub}`,
+        `Vehículos / Equipos: ${datosSimulacro.vehiculos}`,
+        `Operadores asignados: ${datosSimulacro.operadores}`,
+        `Observaciones: ${datosSimulacro.observaciones}`
+      ];
+
+      y = dibujarTablaFilas(camposSim, y, 64);
     }
-    y += 2;
-    doc.line(margin, y, pageW - margin, y);
-    y += 3;
 
-    // ===== RECURSOS =====
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.setTextColor(80, 90, 110);
-    doc.text('RECURSOS:', margin, y);
-    y += 4.5;
+    // ===== RECURSOS (OMITIDO EN SIMULACRO) =====
+    if (!esSim) {
+      y = dibujarEncabezadoSeccion('RECURSOS', y, azul);
 
-    const recursos = [
-      `Seguridad Pública: ${segpub}`,
-      `Tránsito y Transporte Público: ${transito}`,
-      `Carabineros: ${carab}`,
-      `Bomberos: ${bomberos}`,
-      `Profesional Médico: ${profesionalMedico}`,
-      `Emergencias: ${emergenciasText}`,
-      `CMU: ${cmu}`,
-      `Ambulancia(s): ${ambulancia}`
-    ];
+      const recursos = [
+        `Seguridad Pública: ${segpub}`,
+        `Tránsito y Transporte Público: ${transito}`,
+        `Carabineros: ${carab}`,
+        `Bomberos: ${bomberos}`,
+        `Profesional Médico: ${profesionalMedico}`,
+        `Emergencias: ${emergenciasText}`,
+        `CMU: ${cmu}`,
+        `Ambulancia(s): ${ambulancia}`
+      ];
 
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    for(let recurso of recursos) {
-      let parts = recurso.split(':');
-      if(parts.length >= 2) {
-        doc.setFont('helvetica', 'bold');
-        doc.text(parts[0] + ':', margin, y);
-        doc.setFont('helvetica', 'normal');
-        let valor = parts.slice(1).join(':');
-        let wrap = doc.splitTextToSize(valor, pageW - margin - 50);
-        doc.text(wrap, margin + 42, y);
-        y += Math.max(3.5, wrap.length * 3);
-      }
+      y = dibujarTablaFilas(recursos, y, 62);
     }
-    y += 2;
-    doc.line(margin, y, pageW - margin, y);
-    y += 3;
 
-    // ===== DIRECCIONES MUNICIPALES PARTICIPANTES =====
-    if (direccionesParticipantes.length > 0) {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.5);
-      doc.setTextColor(80, 90, 110);
-      doc.text('DIRECCIONES MUNICIPALES PARTICIPANTES:', margin, y);
-      y += 5;
+    // ===== DIRECCIONES MUNICIPALES PARTICIPANTES (OMITIDO EN SIMULACRO) =====
+    if (!esSim && direccionesParticipantes.length > 0) {
+      y = dibujarEncabezadoSeccion('DIRECCIONES MUNICIPALES PARTICIPANTES', y, azul);
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.5);
-      doc.setTextColor(50, 60, 75);
+      doc.setFontSize(9.5);
+      doc.setTextColor(26, 38, 52);
 
       direccionesParticipantes.forEach(codigo => {
         const info = DIRECCIONES_MUNICIPALES.find(d => d.codigo === codigo);
-        if (info) {
-          doc.text(`• ${info.nombre} (${info.codigo})`, margin + 5, y);
-          y += 4;
-        } else {
-          doc.text(`• ${codigo}`, margin + 5, y);
-          y += 4;
-        }
+        doc.text(`• ${info ? `${info.nombre} (${info.codigo})` : codigo}`, margin + 4, y + 3.5);
+        y += 6.5;
       });
 
-      y += 2;
-      doc.line(margin, y, pageW - margin, y);
-      y += 3;
+      y += 4;
     }
 
-    // ===== DESCRIPCIÓN =====
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.setTextColor(80, 90, 110);
-    doc.text('DESCRIPCIÓN:', margin, y);
-    y += 4.5;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    let descWrap = doc.splitTextToSize(desc, pageW - margin * 2);
-    doc.text(descWrap, margin, y);
-    y += descWrap.length * 3 + 3;
-    doc.line(margin, y, pageW - margin, y);
-    y += 6;
+    // ===== DESCRIPCIÓN (OMITIDO EN SIMULACRO) =====
+    if (!esSim) {
+      y = dibujarEncabezadoSeccion('DESCRIPCIÓN DEL HECHO', y, azul);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
+      doc.setTextColor(26, 38, 52);
+      let descWrap = doc.splitTextToSize(desc, contentW - 6);
+      const altoDesc = descWrap.length * 4.6 + 6;
 
-    // ===== DATOS PERSONALES =====
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.setTextColor(80, 90, 110);
-    doc.text('DATOS PERSONALES:', margin, y);
-    y += 8;
-
-    for (let card of document.querySelectorAll('.persona-card')) {
-      const id = card.id.split('-')[1];
-      const tipo = card.dataset.tipo;
-      const nom = document.getElementById(`persona-nombre-${id}`)?.value || 'Anónimo';
-      const rut = document.getElementById(`persona-rut-${id}`)?.value || '---';
-      const obs = document.getElementById(`persona-obs-${id}`)?.value || '';
-      const direccion = tipo === 'PROPIETARIO' ? (document.getElementById(`persona-direccion-${id}`)?.value || '---') : null;
-
-      let tipos = '';
-      if (tipo === 'LESIONADO') {
-        const tipoContainer = document.getElementById(`persona-tipo-lesion-${id}`);
-        const tipoChips = tipoContainer ? tipoContainer.querySelectorAll('.chip.active') : [];
-        tipos = Array.from(tipoChips).map(chip => chip.getAttribute('data-val')).join(', ');
-      }
-
-      let fotoInput = tipo === 'LESIONADO' ? document.getElementById(`persona-foto-input-${id}`) : null;
-      let tieneFoto = fotoInput && fotoInput.files && fotoInput.files[0];
-
-      const anchoTextoConFoto = (tipo === 'LESIONADO' && tieneFoto)
-        ? (pageW - margin - 75) - margin - 15
-        : (pageW - margin * 2 - 20);
-
-      const nomWrap = doc.splitTextToSize(nom, anchoTextoConFoto - 30);
-      let alturaInterna = 10;
-      alturaInterna += 6;
-      alturaInterna += Math.max(4.5, nomWrap.length * 3.5);
-      alturaInterna += 4.5;
-
-      if (tipo === 'PROPIETARIO') {
-        const dirWrap = doc.splitTextToSize(direccion || '---', anchoTextoConFoto - 30);
-        alturaInterna += Math.max(4.5, dirWrap.length * 3.5);
-      }
-
-      if (tipo === 'LESIONADO') {
-        const tipoWrap = doc.splitTextToSize(tipos || 'No especifica', anchoTextoConFoto - 30);
-        alturaInterna += Math.max(4.5, tipoWrap.length * 3.5);
-      }
-
-      if (obs) {
-        const obsWrap = doc.splitTextToSize(obs, anchoTextoConFoto - 30);
-        alturaInterna += Math.max(4.5, obsWrap.length * 3.5);
-      }
-
-      alturaInterna += 4;
-
-      if (tipo === 'LESIONADO' && tieneFoto) {
-        const alturaMinFoto = 5 + 42 + 6;
-        alturaInterna = Math.max(alturaInterna, alturaMinFoto);
-      }
-
-      const alturaCuadro = alturaInterna;
-
-      if (y + alturaCuadro + 10 > pageH - 20) {
+      if (y + altoDesc > pageH - 18) {
         doc.addPage();
         pageNum++;
         dibujarCabecera(pageNum, totalPages, logoBase64);
-        y = 46;
+        y = 44;
       }
 
-      const yCuadro = y;
+      doc.setFillColor(246, 248, 252);
+      doc.roundedRect(margin, y, contentW, altoDesc, 2, 2, 'F');
+      doc.text(descWrap, margin + 3, y + 5, { lineHeightFactor: 1.32 });
+      y += altoDesc + 6;
+    }
 
-      doc.setDrawColor(200, 200, 220);
-      doc.setFillColor(248, 249, 250);
-      doc.roundedRect(margin, yCuadro, pageW - margin * 2, alturaCuadro, 3, 3, 'FD');
+    // ===== DATOS PERSONALES (OMITIDO EN SIMULACRO) =====
+    if (!esSim && document.querySelectorAll('.persona-card').length > 0) {
+      y = dibujarEncabezadoSeccion('DATOS PERSONALES', y, azul);
 
-      y = yCuadro + 10;
+      for (let card of document.querySelectorAll('.persona-card')) {
+        const id = card.id.split('-')[1];
+        const tipo = card.dataset.tipo;
+        const tipoClase = tipo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const nomRaw = document.getElementById(`persona-nombre-${id}`)?.value || '';
+        const nom = nomRaw.trim() ? formatearNombreInicialApellido(nomRaw) : 'Anónimo';
+        const rut = document.getElementById(`persona-rut-${id}`)?.value || '---';
+        const obs = document.getElementById(`persona-obs-${id}`)?.value || '';
+        const direccion = tipo === 'PROPIETARIO' ? (document.getElementById(`persona-direccion-${id}`)?.value || '---') : null;
 
-      const colorTipo = tipo === 'LESIONADO' ? [231, 76, 60] : tipo === 'PROPIETARIO' ? [243, 156, 18] : [52, 152, 219];
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
-      doc.setTextColor(...colorTipo);
-      doc.text(`${tipo} #${id}:`, margin + 6, y);
-      y += 6;
+        let tipos = '';
+        if (tipo === 'LESIONADO') {
+          const tipoContainer = document.getElementById(`persona-tipo-lesion-${id}`);
+          const tipoChips = tipoContainer ? tipoContainer.querySelectorAll('.chip.active') : [];
+          tipos = Array.from(tipoChips).map(chip => chip.getAttribute('data-val')).join(', ');
+        }
 
-      let xFoto = null, yFoto = null, anchoFoto = 0, altoFoto = 0;
-      if (tipo === 'LESIONADO' && tieneFoto) {
-        xFoto = pageW - margin - 70;
-        yFoto = y - 5;
-        anchoFoto = 55;
-        altoFoto = 42;
-      }
+        let fotoInput = tipo === 'LESIONADO' ? document.getElementById(`persona-foto-input-${id}`) : null;
+        let tieneFoto = fotoInput && fotoInput.files && fotoInput.files[0];
 
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.5);
-      doc.setTextColor(80, 90, 110);
-      doc.text('NOMBRE:', margin + 6, y);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(50, 60, 75);
-      doc.text(nomWrap, margin + 32, y);
-      y += Math.max(4.5, nomWrap.length * 3.5);
+        const anchoTextoConFoto = (tipo === 'LESIONADO' && tieneFoto)
+          ? (pageW - margin - 75) - margin - 15
+          : (contentW - 20);
 
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(80, 90, 110);
-      doc.text('RUT:', margin + 6, y);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(50, 60, 75);
-      doc.text(rut, margin + 32, y);
-      y += 4.5;
-
-      if (tipo === 'PROPIETARIO') {
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(80, 90, 110);
-        doc.text('DIRECCIÓN:', margin + 6, y);
         doc.setFont('helvetica', 'normal');
-        doc.setTextColor(50, 60, 75);
-        const dirWrap = doc.splitTextToSize(direccion || '---', anchoTextoConFoto - 30);
-        doc.text(dirWrap, margin + 32, y);
-        y += Math.max(4.5, dirWrap.length * 3.5);
-      }
+        doc.setFontSize(9);
+        const nomWrap = doc.splitTextToSize(nom, anchoTextoConFoto - 30);
+        let alturaInterna = 11;
+        alturaInterna += 6.5;
+        alturaInterna += Math.max(5.5, nomWrap.length * 4.2);
+        alturaInterna += 5.5;
 
-      if (tipo === 'LESIONADO') {
+        if (tipo === 'PROPIETARIO') {
+          const dirWrap = doc.splitTextToSize(direccion || '---', anchoTextoConFoto - 30);
+          alturaInterna += Math.max(5.5, dirWrap.length * 4.2);
+        }
+
+        if (tipo === 'LESIONADO') {
+          const tipoWrap = doc.splitTextToSize(tipos || 'No especifica', anchoTextoConFoto - 30);
+          alturaInterna += Math.max(5.5, tipoWrap.length * 4.2);
+        }
+
+        if (obs) {
+          const obsWrap = doc.splitTextToSize(obs, anchoTextoConFoto - 30);
+          alturaInterna += Math.max(5.5, obsWrap.length * 4.2);
+        }
+
+        alturaInterna += 5;
+
+        if (tipo === 'LESIONADO' && tieneFoto) {
+          const alturaMinFoto = 5 + 42 + 8;
+          alturaInterna = Math.max(alturaInterna, alturaMinFoto);
+        }
+
+        const alturaCuadro = alturaInterna;
+
+        if (y + alturaCuadro + 10 > pageH - 18) {
+          doc.addPage();
+          pageNum++;
+          dibujarCabecera(pageNum, totalPages, logoBase64);
+          y = 44;
+        }
+
+        const yCuadro = y;
+
+        doc.setDrawColor(205, 214, 228);
+        doc.setFillColor(248, 250, 253);
+        doc.roundedRect(margin, yCuadro, contentW, alturaCuadro, 3, 3, 'FD');
+
+        y = yCuadro + 9;
+
+        const colorTipo = tipoClase === 'lesionado'
+          ? [231, 76, 60]
+          : tipoClase === 'propietario'
+            ? [243, 156, 18]
+            : tipoClase === 'acompanante'
+              ? [22, 160, 133]
+              : [52, 152, 219];
         doc.setFont('helvetica', 'bold');
-        doc.setTextColor(80, 90, 110);
-        doc.text('Lesión:', margin + 6, y);
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(50, 60, 75);
-        const tipoWrap = doc.splitTextToSize(tipos || 'No especifica', anchoTextoConFoto - 30);
-        doc.text(tipoWrap, margin + 32, y);
-        y += Math.max(4.5, tipoWrap.length * 3.5);
-      }
+        doc.setFontSize(9.5);
+        doc.setTextColor(...colorTipo);
+        doc.text(`${tipo} #${id}:`, margin + 6, y);
+        y += 6.5;
 
-      if (obs) {
+        let xFoto = null, yFoto = null, anchoFoto = 0, altoFoto = 0;
+        if (tipo === 'LESIONADO' && tieneFoto) {
+          xFoto = pageW - margin - 66;
+          yFoto = y - 5;
+          anchoFoto = 55;
+          altoFoto = 42;
+        }
+
         doc.setFont('helvetica', 'bold');
-        doc.setTextColor(80, 90, 110);
-        doc.text('Obs:', margin + 6, y);
+        doc.setFontSize(9);
+        doc.setTextColor(65, 78, 95);
+        doc.text('NOMBRE:', margin + 6, y);
         doc.setFont('helvetica', 'normal');
-        doc.setTextColor(50, 60, 75);
-        const obsWrap = doc.splitTextToSize(obs, anchoTextoConFoto - 30);
-        doc.text(obsWrap, margin + 32, y);
-        y += Math.max(4.5, obsWrap.length * 3.5);
-      }
+        doc.setTextColor(26, 38, 52);
+        doc.text(nomWrap, margin + 34, y);
+        y += Math.max(5.5, nomWrap.length * 4.2);
 
-      if (tipo === 'LESIONADO' && tieneFoto) {
-        let compressedImg = await comprimirImagen(fotoInput.files[0], 0.6);
-        doc.addImage(compressedImg, 'JPEG', xFoto, yFoto, anchoFoto, altoFoto, undefined, 'FAST');
-        doc.setFontSize(5);
-        doc.setTextColor(120, 120, 140);
-        doc.text('Foto carnet', xFoto + anchoFoto / 2, yFoto + altoFoto + 4, { align: 'center' });
-      }
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(65, 78, 95);
+        doc.text('RUT:', margin + 6, y);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(26, 38, 52);
+        doc.text(rut, margin + 34, y);
+        y += 5.5;
 
-      y = yCuadro + alturaCuadro + 8;
+        if (tipo === 'PROPIETARIO') {
+          doc.setFont('helvetica', 'bold');
+          doc.setTextColor(65, 78, 95);
+          doc.text('DIRECCIÓN:', margin + 6, y);
+          doc.setFont('helvetica', 'normal');
+          doc.setTextColor(26, 38, 52);
+          const dirWrap = doc.splitTextToSize(direccion || '---', anchoTextoConFoto - 30);
+          doc.text(dirWrap, margin + 34, y);
+          y += Math.max(5.5, dirWrap.length * 4.2);
+        }
+
+        if (tipo === 'LESIONADO') {
+          doc.setFont('helvetica', 'bold');
+          doc.setTextColor(65, 78, 95);
+          doc.text('Lesión:', margin + 6, y);
+          doc.setFont('helvetica', 'normal');
+          doc.setTextColor(26, 38, 52);
+          const tipoWrap = doc.splitTextToSize(tipos || 'No especifica', anchoTextoConFoto - 30);
+          doc.text(tipoWrap, margin + 34, y);
+          y += Math.max(5.5, tipoWrap.length * 4.2);
+        }
+
+        if (obs) {
+          doc.setFont('helvetica', 'bold');
+          doc.setTextColor(65, 78, 95);
+          doc.text('Obs:', margin + 6, y);
+          doc.setFont('helvetica', 'normal');
+          doc.setTextColor(26, 38, 52);
+          const obsWrap = doc.splitTextToSize(obs, anchoTextoConFoto - 30);
+          doc.text(obsWrap, margin + 34, y);
+          y += Math.max(5.5, obsWrap.length * 4.2);
+        }
+
+        if (tipo === 'LESIONADO' && tieneFoto) {
+          let compressedImg = await comprimirImagen(fotoInput.files[0], 0.6);
+          doc.addImage(compressedImg, 'JPEG', xFoto, yFoto, anchoFoto, altoFoto, undefined, 'FAST');
+          doc.setFontSize(7);
+          doc.setTextColor(120, 120, 140);
+          doc.text('Foto carnet', xFoto + anchoFoto / 2, yFoto + altoFoto + 4, { align: 'center' });
+        }
+
+        y = yCuadro + alturaCuadro + 7;
+      }
     }
 
     // ===== REGISTRO FOTOGRÁFICO =====
@@ -1581,41 +2343,40 @@ async function generarInformeFinal() {
       doc.addPage();
       pageNum++;
       dibujarCabecera(pageNum, totalPages, logoBase64);
-      y = 46;
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10);
-      doc.setTextColor(...azul);
-      doc.text('REGISTRO FOTOGRÁFICO', margin, y);
-      y += 6;
+      y = 44;
+      y = dibujarEncabezadoSeccion('REGISTRO FOTOGRÁFICO', y, azul);
       let fotoW = 140, fotoH = 100;
       let maxFotos = Math.min(fotos.length, 15);
       for(let i = 0; i < maxFotos; i++) {
-        if(y + fotoH > pageH - 20) {
+        if(y + fotoH > pageH - 18) {
           doc.addPage();
           pageNum++;
           dibujarCabecera(pageNum, totalPages, logoBase64);
-          y = 46;
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(10);
-          doc.setTextColor(...azul);
-          doc.text('REGISTRO FOTOGRÁFICO (continuación)', margin, y);
-          y += 6;
+          y = 44;
+          y = dibujarEncabezadoSeccion('REGISTRO FOTOGRÁFICO (CONTINUACIÓN)', y, azul);
         }
         let compressedImg = await comprimirImagen(fotos[i], 0.5);
         doc.addImage(compressedImg, 'JPEG', (pageW - fotoW) / 2, y, fotoW, fotoH, undefined, 'FAST');
-        doc.setFontSize(7);
-        doc.setTextColor(100, 100, 120);
-        doc.text(`Figura ${i + 1}`, pageW / 2, y + fotoH + 4, { align: 'center' });
-        y += fotoH + 8;
+        doc.setFontSize(8.5);
+        doc.setTextColor(90, 100, 115);
+        doc.text(`Figura ${i + 1}`, pageW / 2, y + fotoH + 5, { align: 'center' });
+        y += fotoH + 11;
       }
     }
 
     pdfBlobActual = doc.output('blob');
 
+    if (esSim) {
+      const matchCorr = numero.match(/^SIM-0*(\d+)$/i);
+      const numUsado = matchCorr ? parseInt(matchCorr[1], 10) : obtenerCorrelativoSimulacroActual();
+      guardarCorrelativoSimulacro(Math.max(obtenerCorrelativoSimulacroActual(), numUsado) + 1);
+    }
+
     const report = generarTextoInforme(
-      subcat, numero, fecha, horaInicio, horaCreacion, horaTermino, duracionTotal,
-      dir, calzada, pista, transitText, segpub, transito, carab, bomberos,
-      profesionalMedico, emergenciasText, cmu, ambulancia, desc, direccionesParticipantes
+      subcat, numero, fecha, horaInicio, horaLlegada, horaCreacion, horaTermino,
+      tiempoT1, tiempoT2, dir, calzada, pista, transitText, segpub,
+      transito, carab, bomberos, profesionalMedico, emergenciasText, cmu,
+      ambulancia, desc, direccionesParticipantes, datosSimulacro, esSim
     );
     document.getElementById('report-text').textContent = report;
     document.getElementById('modal-numero').textContent = numero;
@@ -1632,26 +2393,58 @@ async function generarInformeFinal() {
 }
 
 function generarTextoInforme(
-  subcat, numero, fecha, horaInicio, horaCreacion, horaTermino, duracionTotal,
-  dir, calzada, pista, transitText, segpub, transito, carab, bomberos,
-  profesionalMedico, emergenciasText, cmu, ambulancia, desc, direccionesParticipantes
+  subcat, numero, fecha, horaInicio, horaLlegada, horaCreacion, horaTermino,
+  tiempoT1, tiempoT2, dir, calzada, pista, transitText, segpub,
+  transito, carab, bomberos, profesionalMedico, emergenciasText, cmu,
+  ambulancia, desc, direccionesParticipantes, datosSimulacro = null, esSim = false
 ) {
   let report = `MUNICIPALIDAD DE LAS CONDES
 _________________________________________________________
 DATOS DEL PROCEDIMIENTO:
 
 Procedimiento: ${subcat}
-N° Procedimiento: ${numero}
+N° Procedimiento: ${numero}`;
+
+  if (!esSim) {
+    report += `
 Fecha: ${fecha}
 Hora Inicio (WhatsApp): ${horaInicio}
+Hora de llegada: ${horaLlegada}
 Hora Creación Informe: ${horaCreacion}
 Hora Término: ${horaTermino}
-Duración Total: ${duracionTotal}
+T1= ${tiempoT1}
+T2= ${tiempoT2}
 Dirección: ${dir}
 Calzada: ${calzada}
 Tránsito: ${transitText}
-Pistas: ${pista}
-_________________________________________________________
+Pistas: ${pista}`;
+  }
+
+  report += `
+_________________________________________________________`;
+
+  if (datosSimulacro) {
+    report += `
+SIMULACRO DE EMERGENCIAS:
+
+Comunidad o edificio: ${datosSimulacro.comunidad}
+Dirección: ${datosSimulacro.direccion}
+Fecha: ${datosSimulacro.fecha}
+Hora: ${datosSimulacro.hora}
+Responsable: ${datosSimulacro.responsable}
+Teléfono: ${datosSimulacro.telefono}
+Personas aprox.: ${datosSimulacro.personasAprox}
+Asiste GG.RR. y DD.: ${datosSimulacro.asisteGrrd}
+Presencia Tránsito: ${datosSimulacro.presenciaTransito}
+Presencia Seguridad Pública: ${datosSimulacro.presenciaSegPub}
+Vehículos / Equipos: ${datosSimulacro.vehiculos}
+Operadores asignados: ${datosSimulacro.operadores}
+Observaciones: ${datosSimulacro.observaciones}
+_________________________________________________________`;
+  }
+
+  if (!esSim) {
+    report += `
 RECURSOS:
 
 Seguridad Pública: ${segpub}
@@ -1663,8 +2456,9 @@ Operador CMU: ${cmu}
 Ambulancia(s): ${ambulancia}
 Profesional Médico: ${profesionalMedico}
 _________________________________________________________`;
+  }
 
-  if (direccionesParticipantes && direccionesParticipantes.length > 0) {
+  if (!esSim && direccionesParticipantes && direccionesParticipantes.length > 0) {
     report += `\nDIRECCIONES MUNICIPALES PARTICIPANTES:`;
     direccionesParticipantes.forEach(codigo => {
       const info = DIRECCIONES_MUNICIPALES.find(d => d.codigo === codigo);
@@ -1673,36 +2467,41 @@ _________________________________________________________`;
     report += `\n_________________________________________________________`;
   }
 
-  report += `\nDESCRIPCIÓN:
+  if (!esSim) {
+    report += `\nDESCRIPCIÓN:
 
 ${desc}
 _________________________________________________________`;
+  }
 
   let personasText = '';
-  document.querySelectorAll('.persona-card').forEach(card => {
-    const id = card.id.split('-')[1];
-    const tipo = card.dataset.tipo;
-    const nom = document.getElementById(`persona-nombre-${id}`)?.value;
-    const rut = document.getElementById(`persona-rut-${id}`)?.value;
-    const obs = document.getElementById(`persona-obs-${id}`)?.value;
-    const direccion = tipo === 'PROPIETARIO' ? (document.getElementById(`persona-direccion-${id}`)?.value) : null;
+  if (!esSim) {
+    document.querySelectorAll('.persona-card').forEach(card => {
+      const id = card.id.split('-')[1];
+      const tipo = card.dataset.tipo;
+      const nomRaw = document.getElementById(`persona-nombre-${id}`)?.value || '';
+      const nom = nomRaw.trim() ? formatearNombreInicialApellido(nomRaw) : 'Anónimo';
+      const rut = document.getElementById(`persona-rut-${id}`)?.value;
+      const obs = document.getElementById(`persona-obs-${id}`)?.value;
+      const direccion = tipo === 'PROPIETARIO' ? (document.getElementById(`persona-direccion-${id}`)?.value) : null;
 
-    let tipos = '';
-    if (tipo === 'LESIONADO') {
-      const tipoContainer = document.getElementById(`persona-tipo-lesion-${id}`);
-      const tipoChips = tipoContainer ? tipoContainer.querySelectorAll('.chip.active') : [];
-      tipos = Array.from(tipoChips).map(chip => chip.getAttribute('data-val')).join(', ');
-    }
+      let tipos = '';
+      if (tipo === 'LESIONADO') {
+        const tipoContainer = document.getElementById(`persona-tipo-lesion-${id}`);
+        const tipoChips = tipoContainer ? tipoContainer.querySelectorAll('.chip.active') : [];
+        tipos = Array.from(tipoChips).map(chip => chip.getAttribute('data-val')).join(', ');
+      }
 
-    if (nom || rut) {
-      personasText += `\n\n[${tipo}]`;
-      personasText += `\nNOMBRE: ${nom || 'Anónimo'}`;
-      personasText += `\nRUT: ${rut || '---'}`;
-      if (tipo === 'PROPIETARIO') personasText += `\nDIRECCIÓN: ${direccion || '---'}`;
-      if (tipo === 'LESIONADO') personasText += `\nLesión: ${tipos || 'No especifica'}`;
-      personasText += `\nObservaciones: ${obs || ''}`;
-    }
-  });
+      if (nomRaw.trim() || rut) {
+        personasText += `\n\n[${tipo}]`;
+        personasText += `\nNOMBRE: ${nom}`;
+        personasText += `\nRUT: ${rut || '---'}`;
+        if (tipo === 'PROPIETARIO') personasText += `\nDIRECCIÓN: ${direccion || '---'}`;
+        if (tipo === 'LESIONADO') personasText += `\nLesión: ${tipos || 'No especifica'}`;
+        personasText += `\nObservaciones: ${obs || ''}`;
+      }
+    });
+  }
 
   if (personasText) report += `\nDATOS PERSONALES:${personasText}`;
   return report;
@@ -1756,85 +2555,6 @@ function descargarPDFLocal() {
   mostrarToast(`📎 PDF descargado: ${nombreArchivo}`);
 }
 
-async function compartirPDF() {
-  if (!pdfBlobActual) {
-    mostrarToast('❌ No hay PDF generado', '#e74c3c');
-    return;
-  }
-  const numero = numeroProcedimientoActual || 'SIN_NUM';
-  const nombreArchivo = `Informe_${numero}.pdf`;
-  const file = new File([pdfBlobActual], nombreArchivo, { type: 'application/pdf' });
-
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({
-        files: [file],
-        title: `Informe de Emergencia N° ${numero}`,
-        text: `Informe de emergencia N° ${numero} - Municipalidad de Las Condes`
-      });
-      mostrarToast('📤 Compartido');
-    } catch (err) {
-      if (err.name !== 'AbortError') {
-        console.error('Error compartiendo:', err);
-        mostrarToast('❌ No se pudo compartir', '#e74c3c');
-      }
-    }
-  } else {
-    mostrarToast('⚠️ Tu navegador no soporta compartir archivos. Descargando...', '#f0ad4e');
-    descargarPDFLocal();
-  }
-}
-
-async function enviarPorCorreo() {
-  if (!pdfBlobActual) {
-    mostrarToast('❌ No hay PDF generado', '#e74c3c');
-    return;
-  }
-  const numero = numeroProcedimientoActual || 'SIN_NUM';
-  const nombreArchivo = `Informe_${numero}.pdf`;
-  const file = new File([pdfBlobActual], nombreArchivo, { type: 'application/pdf' });
-
-  const asunto = `Informe de Emergencia N° ${numero}`;
-  const cuerpo = `Estimado Rodrigo,
-
-Adjunto informe de emergencia N° ${numero}.
-
-Saludos,
-Depto. Gestión de Riesgos y Desastres
-Municipalidad de Las Condes`;
-
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: asunto, text: cuerpo });
-      mostrarToast('✉️ Abriendo opciones de envío...');
-      return;
-    } catch (err) {
-      if (err.name === 'AbortError') return;
-      console.warn('Web Share falló, usando mailto:', err);
-    }
-  }
-
-  descargarPDFLocal();
-  const mailtoUrl = `mailto:${DESTINATARIO_CORREO}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
-  setTimeout(() => {
-    window.location.href = mailtoUrl;
-    mostrarToast('📎 PDF descargado. Adjúntalo manualmente en el correo.', '#f0ad4e');
-  }, 1500);
-}
-
-function copiarTextoInforme() {
-  const texto = document.getElementById('report-text').textContent;
-  if (!texto) {
-    mostrarToast('❌ No hay texto para copiar', '#e74c3c');
-    return;
-  }
-  navigator.clipboard.writeText(texto).then(() => {
-    mostrarToast('📋 Texto copiado al portapapeles');
-  }).catch(() => {
-    mostrarToast('❌ No se pudo copiar', '#e74c3c');
-  });
-}
-
 function cerrarModalAcciones() {
   document.getElementById('modal-acciones').style.display = 'none';
   limpiarFormularioPostPDF();
@@ -1858,30 +2578,31 @@ function copiarInforme() {
 function limpiarFormularioPostPDF() {
   document.getElementById('proc-trigger').value = '';
   document.getElementById('proc-trigger').dataset.valorSeleccionado = '';
+  limpiarCamposSimulacro();
+  actualizarVisibilidadSimulacro();
   document.getElementById('nombre-pdf').value = '';
   document.getElementById('hora-inicio').value = '';
+  document.getElementById('hora-llegada').value = '';
   document.getElementById('hora-termino').value = '';
   document.getElementById('direccion').value = '';
   document.getElementById('calzada-trigger').value = '';
   document.getElementById('pista-trigger').value = '';
   document.getElementById('transit-trigger').value = '';
-  document.getElementById('ambulancia-trigger').value = '';
   document.getElementById('ambulancia-otra').value = '';
   document.getElementById('ambulancia-otra-container').style.display = 'none';
   document.getElementById('descripcion').value = '';
-  document.getElementById('res-segpub').value = '';
-  document.getElementById('res-transito').value = '';
-  document.getElementById('res-carabineros').value = '';
-  document.getElementById('res-bomberos').value = '';
   document.getElementById('res-profesional-medico').value = '';
-  document.getElementById('res-emergencias-vehiculo').value = 'No';
-  document.getElementById('res-emergencias-operador').value = '';
-  document.getElementById('res-cmu').value = 'No';
+
+  inicializarGruposCodigosDinamicos();
+
+  document.querySelectorAll('#res-emergencias-vehiculo-chips .chip, #res-emergencias-operador-chips .chip, #res-cmu-chips .chip, #ambulancia-chips .chip')
+    .forEach(c => c.classList.remove('active'));
 
   document.querySelectorAll('#direcciones-chips .chip').forEach(c => c.classList.remove('active'));
 
   document.getElementById('personas-container').innerHTML = '';
   personaCounter = 0;
+  actualizarBarraPersonas();
 
   document.getElementById('foto-input').value = '';
   document.getElementById('preview-fotos').innerHTML = '';
@@ -1938,13 +2659,12 @@ window.eliminarPersona = eliminarPersona;
 window.previewPersonaFoto = previewPersonaFoto;
 window.generarInformeFinal = generarInformeFinal;
 window.descargarPDFLocal = descargarPDFLocal;
-window.compartirPDF = compartirPDF;
-window.enviarPorCorreo = enviarPorCorreo;
-window.copiarTextoInforme = copiarTextoInforme;
 window.cerrarModalAcciones = cerrarModalAcciones;
 window.cerrarModal = cerrarModal;
 window.copiarInforme = copiarInforme;
 window.setHoraActual = setHoraActual;
+window.asignarSiguienteCorrelativoSimulacro = asignarSiguienteCorrelativoSimulacro;
+window.agregarCodigoEnGrupo = agregarCodigoEnGrupo;
 
 document.getElementById('modal').addEventListener('click', function(e) {
   if (e.target === this) cerrarModal(false);
