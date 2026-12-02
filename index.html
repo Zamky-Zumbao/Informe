@@ -292,6 +292,10 @@
     max-width: 100%;
   }
 
+  .codigo-prefijo-box.codigo-4dig {
+    width: 160px;
+  }
+
   .codigo-prefijo-box:focus-within {
     border-color: var(--azul-lascondes);
     box-shadow: 0 0 0 2px rgba(22,100,192,0.2);
@@ -571,7 +575,7 @@
     .section-label { font-size: 11px; }
     label { font-size: 11px; }
     input, select, textarea { font-size: 16px; padding: 10px 12px; }
-    .codigo-prefijo-box { width: calc(50% - 4px); }
+    .codigo-prefijo-box, .codigo-prefijo-box.codigo-4dig { width: calc(50% - 4px); }
     .chip { padding: 6px 12px; font-size: 12px; }
     .tipo-persona-chips .chip { padding: 6px 12px; font-size: 12px; }
     .btn-submit { font-size: 14px; padding: 12px; }
@@ -705,9 +709,15 @@
   </div>
 
   <div class="field">
-    <label>👷 Operadores asignados</label>
-    <div class="chips" id="sim-operadores-chips" style="margin-bottom: 8px;"></div>
-    <input type="text" id="sim-operadores-extra" placeholder="Otros operadores o encargados asignados al simulacro...">
+    <label>👷 Operadores Emergencias</label>
+    <div class="chips" id="sim-operadores-emergencias-chips" style="margin-bottom: 8px;"></div>
+    <input type="text" id="sim-operadores-emergencias-extra" placeholder="Otros operadores de emergencias asignados al simulacro...">
+  </div>
+
+  <div class="field">
+    <label>🎧 Operadores CMU</label>
+    <div class="chips" id="sim-operadores-cmu-chips" style="margin-bottom: 8px;"></div>
+    <input type="text" id="sim-operadores-cmu-extra" placeholder="Otros operadores CMU asignados al simulacro...">
   </div>
 
   <div class="field" style="margin-bottom: 0;">
@@ -752,8 +762,8 @@
   </div>
 
   <div class="duracion-box" id="duracion-box">
-    <span>⏱️ T1= <strong id="t1-valor">No calculable</strong> <small>(Inicio WhatsApp → Llegada)</small></span>
-    <span>⏱️ T2= <strong id="t2-valor">No calculable</strong> <small>(Llegada → Término)</small></span>
+    <span>⏱️ T1= <strong id="t1-valor">No calculable</strong> <small>(Inicio WhatsApp → Llegada)= T1</small></span>
+    <span>⏱️ T2= <strong id="t2-valor">No calculable</strong> <small>(Llegada → Término)= T2</small></span>
   </div>
 
   <div class="field" style="margin-bottom: 0;">
@@ -940,7 +950,8 @@
         N° Procedimiento: <strong id="modal-numero"></strong>
       </p>
       <div style="display: flex; flex-direction: column; gap: 10px;">
-        <button class="btn-download" style="width:100%; padding: 14px;" onclick="descargarPDFLocal()">📥 Guardar en el celular</button>
+        <button class="btn-download" style="width:100%; padding: 14px;" onclick="descargarPDFLocal()">📥 GUARDAR EN EL CELULAR</button>
+        <button class="btn-share" style="width:100%; padding: 14px;" onclick="compartirPDF()">📤 ENVIAR POR WHATSAPP</button>
         <button class="btn-close" style="width:100%; padding: 12px;" onclick="cerrarModalAcciones()">❌ Cerrar</button>
       </div>
     </div>
@@ -950,17 +961,72 @@
 <div id="toast" style="position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#1664c0; color:white; padding:8px 18px; border-radius:40px; opacity:0; transition:0.3s; pointer-events:none; z-index:300; font-size:13px; max-width: 90%; text-align: center;">✅ Copiado</div>
 
 <script>
-// ==================== SUPABASE (deshabilitado hasta tener BD) ====================
+// ==================== SUPABASE (TRAZABILIDAD DIFERENCIADA) ====================
 let sb = null;
 try {
-  const SUPABASE_URL = 'https://nessqswceatxqskmlcql.supabase.co';
-  const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5lc3Nxc3djZWF0eHFza21sY3FsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNjkwODUsImV4cCI6MjEwNTc0NTA4NX0.7UGICTQepIgRUXx9GwwXfcGME1aXkdRTEmCMC3ao9og';
+  const SUPABASE_URL = 'https://pmcmcbyxqynzhkachyiz.supabase.co';
+  const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBtY21jYnl4cXluemhrYWNoeWl6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUzNTMwNjEsImV4cCI6MjEwMDkyOTA2MX0.NRLgNctjDGHY71FcZK3gWU576xzRxV10qx_FuQm_jrw';
   if (window.supabase && window.supabase.createClient) {
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    console.log('ℹ️ Supabase inicializado (modo silencioso, sin uso activo)');
+    console.log('✅ Supabase conectado:', SUPABASE_URL);
   }
 } catch (e) {
   console.warn('Supabase no disponible:', e);
+}
+
+async function guardarInformeDiferenciadoSupabase(esSim, datos, blobPdf, nombreArchivo) {
+  if (!sb) {
+    console.warn('Supabase no inicializado');
+    return false;
+  }
+
+  const tablaDestino = esSim ? 'inf-simulacros' : 'inf-emergencias';
+  const subcarpeta = esSim ? 'simulacros' : 'emergencias';
+  const fechaCarpeta = esSim
+    ? (datos.fecha_simulacro || new Date().toISOString().split('T')[0])
+    : (datos.fecha_informe || new Date().toISOString().split('T')[0]);
+
+  let rutaStorage = null;
+
+  if (blobPdf && nombreArchivo) {
+    const ruta = `${subcarpeta}/${fechaCarpeta}/${nombreArchivo}`;
+    const { data: upData, error: upError } = await sb.storage
+      .from('informes-pdf')
+      .upload(ruta, blobPdf, {
+        contentType: 'application/pdf',
+        upsert: true
+      });
+
+    if (upError) {
+      console.error('Error subiendo PDF a Storage:', upError);
+    } else {
+      rutaStorage = upData?.path || ruta;
+    }
+  }
+
+  const { error: dbError } = await sb
+    .from(tablaDestino)
+    .insert([{
+      ...datos,
+      nombre_archivo_pdf: nombreArchivo,
+      ruta_storage_pdf: rutaStorage
+    }]);
+
+  if (dbError) {
+    console.error(`Error insertando en ${tablaDestino}:`, dbError);
+    mostrarToast(`⚠️ PDF listo, pero falló guardar en ${tablaDestino}`, '#f0ad4e');
+    return false;
+  } else {
+    informeGuardadoEnSupabase = true;
+    mostrarToast(`✅ Trazabilidad guardada en ${tablaDestino}`);
+    return true;
+  }
+}
+
+async function asegurarGuardadoEnTablaSupabase() {
+  if (informeGuardadoEnSupabase || !payloadPendienteSupabase) return;
+  const { esSim, datos, blobPdf, nombreArchivo } = payloadPendienteSupabase;
+  await guardarInformeDiferenciadoSupabase(esSim, datos, blobPdf, nombreArchivo);
 }
 
 // ==================== DATOS GLOBALES ====================
@@ -1020,42 +1086,45 @@ const TIPOS_LESION = [
   "Sangramiento profuso", "TEC abierto", "TEC cerrado"
 ].sort();
 
-const AMBULANCIAS_OPCIONES = ["Dávila", "Hatzalah", "Indisa", "SAPU", "Santa María", "Otras"].sort();
+const AMBULANCIAS_OPCIONES = [
+  "Alemana", "Dávila", "Hatzalah", "Indisa", "Las Condes", "Los Andes", "SAPU", "Santa María", "Otras"
+].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
 
 const DIRECCIONES_MUNICIPALES = [
+  { codigo: 'DECOM', nombre: 'Desarrollo Comunitario', icono: '🤝' },
   { codigo: 'INFRA', nombre: 'Infraestructura', icono: '🏗️' },
   { codigo: 'MAA',   nombre: 'Medio Ambiente y Aseo', icono: '🌿' },
   { codigo: 'PYJ',   nombre: 'Parques y Jardines', icono: '🌳' },
-];
+].sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { sensitivity: 'base' }));
 
 const MOVILES_ME = ["ME-1", "ME-2", "ME-3", "ME-4", "ME-5", "ME-6", "ME-7", "ME-8", "ME-9"];
 
 const OPERADORES_EMERGENCIA = [
-  { label: "Héctor Vásquez", val: "OC:01 Héctor Vásquez" },
-  { label: "Daniel Troncoso", val: "OC:02 Daniel Troncoso" },
-  { label: "Juan Abarca", val: "OC:03 Juan Abarca" },
-  { label: "José Arriagada", val: "OC:04 José Arriagada" },
-  { label: "Ignacio Lagos", val: "OC:05 Ignacio Lagos" },
-  { label: "Simón Oyarzun", val: "OC:06 Simón Oyarzun" },
-  { label: "José Tamarín", val: "OC:07 José Tamarín" },
-  { label: "Sergio Toledo", val: "OC:08 Sergio Toledo" },
-  { label: "Francisco Echeverria", val: "OC:09 Francisco Echeverria" },
-  { label: "Luis Navarrete", val: "OC:10 Luis Navarrete" },
-  { label: "Italo Gnecco", val: "OC:11 Italo Gnecco" },
-  { label: "Andres Saez", val: "OC:12 Andres Saez" },
-  { label: "Robinson Argandoña", val: "OC:13 Robinson Argandoña" },
-  { label: "Bastian Guzmán", val: "OC:14 Bastian Guzmán" },
-  { label: "Sandy Contreras", val: "OC:15 Sandy Contreras" }
+  { label: "H. Vásquez", val: "OC:01 Héctor Vásquez" },
+  { label: "D. Troncoso", val: "OC:02 Daniel Troncoso" },
+  { label: "J. Abarca", val: "OC:03 Juan Abarca" },
+  { label: "J. Arriagada", val: "OC:04 José Arriagada" },
+  { label: "I. Lagos", val: "OC:05 Ignacio Lagos" },
+  { label: "S. Oyarzun", val: "OC:06 Simón Oyarzun" },
+  { label: "J. Tamarín", val: "OC:07 José Tamarín" },
+  { label: "S. Toledo", val: "OC:08 Sergio Toledo" },
+  { label: "F. Echeverria", val: "OC:09 Francisco Echeverria" },
+  { label: "L. Navarrete", val: "OC:10 Luis Navarrete" },
+  { label: "I. Gnecco", val: "OC:11 Italo Gnecco" },
+  { label: "A. Saez", val: "OC:12 Andres Saez" },
+  { label: "R. Argandoña", val: "OC:13 Robinson Argandoña" },
+  { label: "B. Guzmán", val: "OC:14 Bastian Guzmán" },
+  { label: "S. Contreras", val: "OC:15 Sandy Contreras" }
 ];
 
 const OPERADORES_CMU = [
-  "Daniel Jimenez",
-  "Danisa Molina",
-  "Claudia Casanga",
-  "Nehemias Jara",
-  "Juan Gajardo",
-  "Lidia Henriquez",
-  "Ines Iturra"
+  "D. Jimenez",
+  "D. Molina",
+  "C. Casanga",
+  "N. Jara",
+  "J. Gajardo",
+  "L. Hernandez",
+  "I. Iturra"
 ];
 
 const SIMULACRO_VEHICULOS_RAPIDOS = [
@@ -1063,10 +1132,8 @@ const SIMULACRO_VEHICULOS_RAPIDOS = [
   "Móvil Seguridad", "Ambulancia", "Equipo Terreno"
 ];
 
-const SIMULACRO_OPERADORES_RAPIDOS = [
-  ...OPERADORES_EMERGENCIA.map(o => o.label),
-  ...OPERADORES_CMU
-];
+const SIMULACRO_OPERADORES_EMERGENCIA_RAPIDOS = OPERADORES_EMERGENCIA.map(o => o.label);
+const SIMULACRO_OPERADORES_CMU_RAPIDOS = [...OPERADORES_CMU];
 
 const CORRELATIVO_SIMULACRO_KEY = 'grrd_simulacro_correlativo_actual';
 
@@ -1074,6 +1141,9 @@ let personaCounter = 0;
 let isGeneratingPDF = false;
 let pdfBlobActual = null;
 let numeroProcedimientoActual = null;
+let nombreArchivoPdfActual = null;
+let informeGuardadoEnSupabase = false;
+let payloadPendienteSupabase = null;
 
 // ==================== RESUMEN DE NOMBRE (INICIAL PRIMER NOMBRE + APELLIDO) ====================
 function formatearNombreInicialApellido(nombreCompleto) {
@@ -1096,12 +1166,10 @@ function formatearListaNombresInicialApellido(texto) {
     .map(item => item.trim())
     .filter(Boolean)
     .map(item => {
-      // Si viene con prefijo tipo "OC:01 Héctor Vásquez", conserva el prefijo y resume el nombre
       const matchOc = item.match(/^(OC:\d+\s+)(.+)$/i);
       if (matchOc) {
         return `${matchOc[1]}${formatearNombreInicialApellido(matchOc[2])}`;
       }
-      // Evita resumir etiquetas genéricas o vehículos
       if (/^(ME-\d+|Móvil\b|Ambulancia\b|Equipo\b|Camión\b|Dron\b|Bomba\b|Radio\b)/i.test(item)) {
         return item;
       }
@@ -1152,10 +1220,13 @@ function asignarSiguienteCorrelativoSimulacro() {
   mostrarToast(`🔢 Correlativo asignado: ${formatearCorrelativoSimulacro(siguiente)}`);
 }
 
-// ==================== CÓDIGOS DINÁMICOS DE 3 DÍGITOS (I-, T-, RP-, B-) ====================
+// ==================== CÓDIGOS DINÁMICOS (I-, T-, RP- de 3 dígitos; B- de 4 dígitos) ====================
 function crearItemCodigo(prefijo, permitirEliminar = false, autofoco = false) {
+  const esBomberos = prefijo === 'B-';
+  const maxDigitos = esBomberos ? 4 : 4;
+
   const box = document.createElement('div');
-  box.className = 'codigo-prefijo-box';
+  box.className = esBomberos ? 'codigo-prefijo-box codigo-4dig' : 'codigo-prefijo-box';
 
   const badge = document.createElement('span');
   badge.className = 'codigo-prefijo-badge';
@@ -1165,11 +1236,11 @@ function crearItemCodigo(prefijo, permitirEliminar = false, autofoco = false) {
   input.type = 'text';
   input.className = 'codigo-digitos-input';
   input.dataset.prefijo = prefijo;
-  input.maxLength = 3;
+  input.maxLength = maxDigitos;
   input.inputMode = 'numeric';
-  input.placeholder = '000';
+  input.placeholder = '0'.repeat(maxDigitos);
   input.addEventListener('input', function() {
-    this.value = this.value.replace(/\D/g, '').slice(0, 3);
+    this.value = this.value.replace(/\D/g, '').slice(0, maxDigitos);
   });
 
   box.appendChild(badge);
@@ -1315,7 +1386,8 @@ function esSimulacroSeleccionado() {
 
 function inicializarSimulacroUI() {
   const vehContainer = document.getElementById('sim-vehiculos-chips');
-  const opContainer = document.getElementById('sim-operadores-chips');
+  const opEmContainer = document.getElementById('sim-operadores-emergencias-chips');
+  const opCmuContainer = document.getElementById('sim-operadores-cmu-chips');
 
   if (vehContainer) {
     vehContainer.innerHTML = '';
@@ -1330,15 +1402,27 @@ function inicializarSimulacroUI() {
     });
   }
 
-  if (opContainer) {
-    opContainer.innerHTML = '';
-    SIMULACRO_OPERADORES_RAPIDOS.forEach(op => {
+  if (opEmContainer) {
+    opEmContainer.innerHTML = '';
+    SIMULACRO_OPERADORES_EMERGENCIA_RAPIDOS.forEach(op => {
       const chip = document.createElement('div');
       chip.className = 'chip simulacro-chip';
       chip.dataset.val = op;
       chip.textContent = op;
       chip.onclick = () => chip.classList.toggle('active');
-      opContainer.appendChild(chip);
+      opEmContainer.appendChild(chip);
+    });
+  }
+
+  if (opCmuContainer) {
+    opCmuContainer.innerHTML = '';
+    SIMULACRO_OPERADORES_CMU_RAPIDOS.forEach(op => {
+      const chip = document.createElement('div');
+      chip.className = 'chip simulacro-chip';
+      chip.dataset.val = op;
+      chip.textContent = op;
+      chip.onclick = () => chip.classList.toggle('active');
+      opCmuContainer.appendChild(chip);
     });
   }
 }
@@ -1419,12 +1503,20 @@ function obtenerDatosSimulacro() {
   if (vehExtra) vehiculosLista.push(vehExtra);
   const vehiculos = vehiculosLista.length > 0 ? vehiculosLista.join(', ') : 'No especificado';
 
-  const opChips = getChipsSeleccionados('sim-operadores-chips');
-  const opExtra = document.getElementById('sim-operadores-extra')?.value.trim() || '';
-  const operadoresLista = [...opChips];
-  if (opExtra) operadoresLista.push(opExtra);
-  const operadores = operadoresLista.length > 0
-    ? operadoresLista.map(o => formatearListaNombresInicialApellido(o)).join(', ')
+  const opEmChips = getChipsSeleccionados('sim-operadores-emergencias-chips');
+  const opEmExtra = document.getElementById('sim-operadores-emergencias-extra')?.value.trim() || '';
+  const opEmLista = [...opEmChips];
+  if (opEmExtra) opEmLista.push(opEmExtra);
+  const operadoresEmergencias = opEmLista.length > 0
+    ? opEmLista.map(o => formatearListaNombresInicialApellido(o)).join(', ')
+    : 'No especificado';
+
+  const opCmuChips = getChipsSeleccionados('sim-operadores-cmu-chips');
+  const opCmuExtra = document.getElementById('sim-operadores-cmu-extra')?.value.trim() || '';
+  const opCmuLista = [...opCmuChips];
+  if (opCmuExtra) opCmuLista.push(opCmuExtra);
+  const operadoresCmu = opCmuLista.length > 0
+    ? opCmuLista.map(o => formatearListaNombresInicialApellido(o)).join(', ')
     : 'No especificado';
 
   const observaciones = document.getElementById('sim-observaciones')?.value.trim() || 'Sin observaciones adicionales.';
@@ -1441,7 +1533,8 @@ function obtenerDatosSimulacro() {
     presenciaTransito,
     presenciaSegPub,
     vehiculos,
-    operadores,
+    operadoresEmergencias,
+    operadoresCmu,
     observaciones
   };
 }
@@ -1453,7 +1546,8 @@ function limpiarCamposSimulacro() {
   [
     'sim-comunidad', 'sim-direccion', 'sim-fecha', 'sim-hora',
     'sim-responsable', 'sim-telefono', 'sim-personas-aprox',
-    'sim-vehiculos-extra', 'sim-operadores-extra', 'sim-observaciones'
+    'sim-vehiculos-extra', 'sim-operadores-emergencias-extra',
+    'sim-operadores-cmu-extra', 'sim-observaciones'
   ].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
@@ -1466,7 +1560,7 @@ function limpiarCamposSimulacro() {
   const presSeg = document.getElementById('sim-presencia-segpub');
   if (presSeg) presSeg.value = 'NO';
 
-  document.querySelectorAll('#sim-vehiculos-chips .chip, #sim-operadores-chips .chip')
+  document.querySelectorAll('#sim-vehiculos-chips .chip, #sim-operadores-emergencias-chips .chip, #sim-operadores-cmu-chips .chip')
     .forEach(c => c.classList.remove('active'));
 }
 
@@ -2090,8 +2184,8 @@ async function generarInformeFinal() {
           `Hora de llegada: ${horaLlegada}`,
           `Hora Creación Informe: ${horaCreacion}`,
           `Hora Término: ${horaTermino}`,
-          `T1= ${tiempoT1}`,
-          `T2= ${tiempoT2}`,
+          `T1= ${tiempoT1} (Inicio WhatsApp → Llegada)= T1`,
+          `T2= ${tiempoT2} (Llegada → Término)= T2`,
           `Dirección: ${dir}`,
           `Calzada: ${calzada}`,
           `Tránsito: ${transitText}`,
@@ -2116,7 +2210,8 @@ async function generarInformeFinal() {
         `Presencia Tránsito: ${datosSimulacro.presenciaTransito}`,
         `Presencia Seguridad Pública: ${datosSimulacro.presenciaSegPub}`,
         `Vehículos / Equipos: ${datosSimulacro.vehiculos}`,
-        `Operadores asignados: ${datosSimulacro.operadores}`,
+        `Operadores Emergencias: ${datosSimulacro.operadoresEmergencias}`,
+        `Operadores CMU: ${datosSimulacro.operadoresCmu}`,
         `Observaciones: ${datosSimulacro.observaciones}`
       ];
 
@@ -2365,11 +2460,70 @@ async function generarInformeFinal() {
     }
 
     pdfBlobActual = doc.output('blob');
+    informeGuardadoEnSupabase = false;
+
+    const prefijoPdf = esSim ? 'Simulacro' : 'Informe';
+    const nombreArchivoPdf = `${prefijoPdf}_${numero}.pdf`;
+    nombreArchivoPdfActual = nombreArchivoPdf;
 
     if (esSim) {
       const matchCorr = numero.match(/^SIM-0*(\d+)$/i);
       const numUsado = matchCorr ? parseInt(matchCorr[1], 10) : obtenerCorrelativoSimulacroActual();
       guardarCorrelativoSimulacro(Math.max(obtenerCorrelativoSimulacroActual(), numUsado) + 1);
+
+      const fechaSimIso = document.getElementById('sim-fecha')?.value || new Date().toISOString().split('T')[0];
+      const personasNum = document.getElementById('sim-personas-aprox')?.value.trim();
+
+      const datosSimTabla = {
+        fecha_simulacro: fechaSimIso,
+        n_procedimiento: numero,
+        procedimiento: subcat,
+        comunidad_edificio: datosSimulacro?.comunidad || 'No especificado',
+        direccion: datosSimulacro?.direccion || 'No registrada',
+        hora_simulacro: datosSimulacro?.hora || '--:--',
+        responsable: datosSimulacro?.responsable || 'No especificado',
+        telefono: datosSimulacro?.telefono || 'No registrado',
+        personas_aprox: personasNum !== '' ? parseInt(personasNum, 10) : null,
+        asiste_grrd: datosSimulacro?.asisteGrrd || 'NO',
+        presencia_transito: datosSimulacro?.presenciaTransito || 'NO',
+        presencia_segpub: datosSimulacro?.presenciaSegPub || 'NO',
+        vehiculos_equipos: datosSimulacro?.vehiculos || 'No especificado',
+        operadores_emergencias: datosSimulacro?.operadoresEmergencias || 'No especificado',
+        operadores_cmu: datosSimulacro?.operadoresCmu || 'No especificado',
+        observaciones: datosSimulacro?.observaciones || ''
+      };
+      payloadPendienteSupabase = { esSim: true, datos: datosSimTabla, blobPdf: pdfBlobActual, nombreArchivo: nombreArchivoPdf };
+      await guardarInformeDiferenciadoSupabase(true, datosSimTabla, pdfBlobActual, nombreArchivoPdf);
+    } else {
+      const fechaInfIso = document.getElementById('fecha')?.value || new Date().toISOString().split('T')[0];
+
+      const datosInfTabla = {
+        fecha_informe: fechaInfIso,
+        n_procedimiento: numero,
+        procedimiento: subcat,
+        direccion: dir,
+        calzada: calzada,
+        transito: transitText,
+        pistas: pista,
+        hora_inicio: horaInicio,
+        hora_llegada: horaLlegada,
+        hora_creacion: horaCreacion,
+        hora_termino: horaTermino,
+        t1: tiempoT1,
+        t2: tiempoT2,
+        seguridad_publica: segpub,
+        transito_recursos: transito,
+        carabineros: carab,
+        bomberos: bomberos,
+        emergencias: emergenciasText,
+        operador_cmu: cmu,
+        ambulancia: ambulancia,
+        profesional_medico: profesionalMedico,
+        direcciones_participantes: direccionesParticipantes.join(', '),
+        descripcion: desc
+      };
+      payloadPendienteSupabase = { esSim: false, datos: datosInfTabla, blobPdf: pdfBlobActual, nombreArchivo: nombreArchivoPdf };
+      await guardarInformeDiferenciadoSupabase(false, datosInfTabla, pdfBlobActual, nombreArchivoPdf);
     }
 
     const report = generarTextoInforme(
@@ -2412,8 +2566,8 @@ Hora Inicio (WhatsApp): ${horaInicio}
 Hora de llegada: ${horaLlegada}
 Hora Creación Informe: ${horaCreacion}
 Hora Término: ${horaTermino}
-T1= ${tiempoT1}
-T2= ${tiempoT2}
+T1= ${tiempoT1} (Inicio WhatsApp → Llegada)= T1
+T2= ${tiempoT2} (Llegada → Término)= T2
 Dirección: ${dir}
 Calzada: ${calzada}
 Tránsito: ${transitText}
@@ -2438,7 +2592,8 @@ Asiste GG.RR. y DD.: ${datosSimulacro.asisteGrrd}
 Presencia Tránsito: ${datosSimulacro.presenciaTransito}
 Presencia Seguridad Pública: ${datosSimulacro.presenciaSegPub}
 Vehículos / Equipos: ${datosSimulacro.vehiculos}
-Operadores asignados: ${datosSimulacro.operadores}
+Operadores Emergencias: ${datosSimulacro.operadoresEmergencias}
+Operadores CMU: ${datosSimulacro.operadoresCmu}
 Observaciones: ${datosSimulacro.observaciones}
 _________________________________________________________`;
   }
@@ -2534,18 +2689,17 @@ async function comprimirImagen(file, calidad = 0.7, maxWidth = 800) {
 }
 
 // ==================== ACCIONES POST-PDF ====================
-function descargarPDFLocal() {
+async function descargarPDFLocal() {
   if (!pdfBlobActual) {
     mostrarToast('❌ No hay PDF generado', '#e74c3c');
     return;
   }
+  await asegurarGuardadoEnTablaSupabase();
+
   const numero = numeroProcedimientoActual || 'SIN_NUM';
-  const hoy = new Date();
-  const dia = hoy.getDate().toString().padStart(2, '0');
-  const mes = (hoy.getMonth() + 1).toString().padStart(2, '0');
-  const anio = hoy.getFullYear();
-  const fechaStr = `${dia}-${mes}-${anio}`;
-  const nombreArchivo = `Informe_${fechaStr}_${numero}.pdf`;
+  const esSimActual = /^SIM-/i.test(numero) || esSimulacroSeleccionado();
+  const prefijo = esSimActual ? 'Simulacro' : 'Informe';
+  const nombreArchivo = nombreArchivoPdfActual || `${prefijo}_${numero}.pdf`;
 
   const link = document.createElement('a');
   link.href = URL.createObjectURL(pdfBlobActual);
@@ -2553,6 +2707,43 @@ function descargarPDFLocal() {
   link.click();
 
   mostrarToast(`📎 PDF descargado: ${nombreArchivo}`);
+}
+
+async function compartirPDF() {
+  if (!pdfBlobActual) {
+    mostrarToast('❌ No hay PDF generado', '#e74c3c');
+    return;
+  }
+  await asegurarGuardadoEnTablaSupabase();
+
+  const numero = numeroProcedimientoActual || 'SIN_NUM';
+  const esSimActual = /^SIM-/i.test(numero) || esSimulacroSeleccionado();
+  const prefijo = esSimActual ? 'Simulacro' : 'Informe';
+  const nombreArchivo = nombreArchivoPdfActual || `${prefijo}_${numero}.pdf`;
+  const tituloDoc = esSimActual ? `Simulacro de Emergencias N° ${numero}` : `Informe de Emergencia N° ${numero}`;
+  const textoDoc = esSimActual
+    ? `Informe de simulacro N° ${numero} - Municipalidad de Las Condes`
+    : `Informe de emergencia N° ${numero} - Municipalidad de Las Condes`;
+  const file = new File([pdfBlobActual], nombreArchivo, { type: 'application/pdf' });
+
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({
+        files: [file],
+        title: tituloDoc,
+        text: textoDoc
+      });
+      mostrarToast('📤 Enviado por WhatsApp / Compartido');
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        console.error('Error compartiendo:', err);
+        mostrarToast('❌ No se pudo compartir', '#e74c3c');
+      }
+    }
+  } else {
+    mostrarToast('⚠️ Tu navegador no soporta compartir archivos. Descargando...', '#f0ad4e');
+    await descargarPDFLocal();
+  }
 }
 
 function cerrarModalAcciones() {
@@ -2615,7 +2806,10 @@ function limpiarFormularioPostPDF() {
   document.querySelectorAll('.error').forEach(el => el.classList.remove('error'));
 
   numeroProcedimientoActual = null;
+  nombreArchivoPdfActual = null;
   pdfBlobActual = null;
+  informeGuardadoEnSupabase = false;
+  payloadPendienteSupabase = null;
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -2659,6 +2853,7 @@ window.eliminarPersona = eliminarPersona;
 window.previewPersonaFoto = previewPersonaFoto;
 window.generarInformeFinal = generarInformeFinal;
 window.descargarPDFLocal = descargarPDFLocal;
+window.compartirPDF = compartirPDF;
 window.cerrarModalAcciones = cerrarModalAcciones;
 window.cerrarModal = cerrarModal;
 window.copiarInforme = copiarInforme;
