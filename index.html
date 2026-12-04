@@ -2506,6 +2506,7 @@ async function generarInformeFinal() {
     } else {
       const fechaInfIso = document.getElementById('fecha')?.value || new Date().toISOString().split('T')[0];
 
+      const personasTabla = extraerPersonasParaTabla();
       const datosInfTabla = {
         fecha_informe: fechaInfIso,
         n_procedimiento: numero,
@@ -2529,6 +2530,7 @@ async function generarInformeFinal() {
         ambulancia: ambulancia,
         profesional_medico: profesionalMedico,
         direcciones_participantes: direccionesParticipantes.join(', '),
+        ...personasTabla,
         descripcion: desc
       };
       payloadPendienteSupabase = { esSim: false, datos: datosInfTabla, blobPdf: pdfBlobActual, nombreArchivo: nombreArchivoPdf };
@@ -2553,6 +2555,69 @@ async function generarInformeFinal() {
     btn.innerHTML = originalText;
     btn.disabled = false;
   }
+}
+
+function extraerPersonasParaTabla() {
+  const resultado = {
+    lesionado_1: 'Sin Datos',
+    lesionado_2: 'Sin Datos',
+    acompanante_1: 'Sin Datos',
+    acompanante_2: 'Sin Datos',
+    afectado_1: 'Sin Datos',
+    afectado_2: 'Sin Datos',
+    propietario_1: 'Sin Datos',
+    propietario_2: 'Sin Datos'
+  };
+
+  const grupos = {
+    lesionado: [],
+    acompanante: [],
+    afectado: [],
+    propietario: []
+  };
+
+  document.querySelectorAll('.persona-card').forEach(card => {
+    const id = card.id.split('-')[1];
+    const tipoRaw = (card.dataset.tipo || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const clave = tipoRaw.toLowerCase();
+    if (!grupos[clave]) return;
+
+    const nomRaw = (document.getElementById(`persona-nombre-${id}`)?.value || '').trim();
+    const nom = nomRaw ? formatearNombreInicialApellido(nomRaw) : 'Anónimo';
+    const rut = (document.getElementById(`persona-rut-${id}`)?.value || '').trim() || '---';
+    const obs = (document.getElementById(`persona-obs-${id}`)?.value || '').trim();
+    const direccion = tipoRaw === 'PROPIETARIO'
+      ? ((document.getElementById(`persona-direccion-${id}`)?.value || '').trim() || '---')
+      : null;
+
+    let tipos = '';
+    if (tipoRaw === 'LESIONADO') {
+      const tipoContainer = document.getElementById(`persona-tipo-lesion-${id}`);
+      const tipoChips = tipoContainer ? tipoContainer.querySelectorAll('.chip.active') : [];
+      tipos = Array.from(tipoChips).map(chip => chip.getAttribute('data-val')).join(', ');
+    }
+
+    let partes = [`${tipoRaw}: NOMBRE: ${nom}`, `RUT: ${rut}`];
+    if (tipoRaw === 'PROPIETARIO') partes.push(`DIRECCIÓN: ${direccion}`);
+    if (tipoRaw === 'LESIONADO') partes.push(`Lesión: ${tipos || 'No especifica'}`);
+    if (obs) partes.push(`Obs: ${obs}`);
+
+    grupos[clave].push(partes.join(' | '));
+  });
+
+  Object.entries(grupos).forEach(([clave, lista]) => {
+    if (lista.length === 1) {
+      resultado[`${clave}_1`] = lista[0];
+    } else if (lista.length === 2) {
+      resultado[`${clave}_1`] = lista[0];
+      resultado[`${clave}_2`] = lista[1];
+    } else if (lista.length > 2) {
+      resultado[`${clave}_1`] = lista[0];
+      resultado[`${clave}_2`] = lista.slice(1).join(' || ');
+    }
+  });
+
+  return resultado;
 }
 
 function generarTextoInforme(
