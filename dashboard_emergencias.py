@@ -1,9 +1,29 @@
+"""
+Dashboard Operativo — Informes de Emergencia (GRRD / CMU)
+
+Fuente : Supabase, tabla `inf-emergencias`
+Lectura: arriba semáforo + KPIs · centro tendencias · abajo detalle.
+
+Definiciones (configurables en la barra lateral > Avanzado):
+  Respuesta = hora_inicio  -> hora_llegada
+  Duración  = hora_llegada -> hora_termino
+  "00:00" y "Sin Datos" se tratan como dato faltante.
+
+Credenciales: define SUPABASE_URL y SUPABASE_KEY en .streamlit/secrets.toml
+(o como variables de entorno). Los valores por defecto del final de la sección
+de configuración mantienen la app funcionando, pero conviene retirarlos del código.
+"""
 import json
+import os
+import re
+import urllib.error
 import urllib.request
+from datetime import timedelta
+
+import altair as alt
 import numpy as np
 import pandas as pd
 import streamlit as st
-import altair as alt
 
 st.set_page_config(
     page_title="Dashboard Emergencias GRRD",
@@ -11,27 +31,75 @@ st.set_page_config(
     layout="wide",
 )
 
-SUPABASE_URL = "https://pmcmcbyxqynzhkachyiz.supabase.co"
-SUPABASE_KEY = (
+# ───────────────────────── Configuración ─────────────────────────
+def _secreto(nombre: str, defecto: str) -> str:
+    try:
+        return st.secrets[nombre]
+    except Exception:
+        return os.environ.get(nombre, defecto)
+
+
+SUPABASE_URL = _secreto("SUPABASE_URL", "https://pmcmcbyxqynzhkachyiz.supabase.co")
+SUPABASE_KEY = _secreto(
+    "SUPABASE_KEY",
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6"
     "InBtY21jYnl4cXluemhrYWNoeWl6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUzNTMw"
-    "NjEsImV4cCI6MjEwMDkyOTA2MX0.NRLgNctjDGHY71FcZK3gWU576xzRxV10qx_FuQm_jrw"
+    "NjEsImV4cCI6MjEwMDkyOTA2MX0.NRLgNctjDGHY71FcZK3gWU576xzRxV10qx_FuQm_jrw",
 )
 
-# --- Parámetros de negocio (ajústalos con gerencia) ---
-SLA_MINUTOS = 15              # meta de tiempo de llegada
-META_RESPUESTA_MEDIANA = 12   # meta de mediana de respuesta (min)
-DIAS_ALERTA_P90 = 3           # días consecutivos sobre meta para alertar
-UMBRAL_SLA_TURNO = 0.80       # % mínimo de cumplimiento por turno
-UMBRAL_DATOS_FALTANTES = 0.15 # % máximo aceptable de horas faltantes
+TABLA = "inf-emergencias"
+PAGINA = 1000          # tope por request de Supabase
+MAX_PAGINAS = 100      # 100.000 filas como máximo
+ORDENES = [            # orden determinista para que la paginación no repita ni pierda filas
+    "fecha_informe.desc,id.desc",
+    "fecha_informe.desc,n_procedimiento.desc",
+    "fecha_informe.desc",
+]
+
+SIN_DATO = ("Sin Datos", "00:00", "No")
+DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
+INSTITUCIONES = {
+    "bomberos": "Bomberos",
+    "carabineros": "Carabineros",
+    "ambulancia": "Ambulancia",
+    "emergencias": "Equipos de emergencia",
+    "seguridad_publica": "Seguridad pública",
+    "transito_recursos": "Tránsito",
+}
+PERIODOS = [
+    "Últimos 7 días",
+    "Últimos 30 días",
+    "Últimos 90 días",
+    "Mes actual",
+    "Todo el historial",
+    "Personalizado",
+]
+MIN_CASOS_PROC = 3     # mínimo de casos para comparar tiempos por procedimiento
+MAX_RESP_MIN = 180     # respuestas mayores se consideran error de digitación
+MAX_DUR_MIN = 720
+
+# Paleta ejecutiva (tema oscuro GRRD)
+AMBAR = "#f2a541"
+TEAL = "#3bc9a8"
+ROJO = "#ef5350"
+GRIS = "#8a94a6"
+
+COLS_TEXTO = [
+    "direccion", "calzada", "transito", "pistas",
+    "hora_inicio", "hora_llegada", "hora_creacion", "hora_termino",
+    "t1", "t2", "seguridad_publica", "transito_recursos",
+    "carabineros", "bomberos", "emergencias", "operador_cmu",
+    "ambulancia", "profesional_medico", "direcciones_participantes",
+    "descripcion", "nombre_archivo_pdf", "ruta_storage_pdf",
+]
 
 
-# ============================================================
-# Carga y limpieza
-# ============================================================
-@st.cache_data(ttl=120)
-def cargar_datos_supabase() -> pd.DataFrame:
-    url = f"{SUPABASE_URL}/rest/v1/inf-emergencias?select=*&order=fecha_informe.desc"
+# ───────────────────────── Datos ─────────────────────────
+def _pedir(orden: str, offset: int) -> list:
+    url = (
+        f"{SUPABASE_URL}/rest/v1/{TABLA}?select=*&order={orden}"
+        f"&limit={PAGINA}&offset={offset}"
+    )
     req = urllib.request.Request(
         url,
         headers={
@@ -41,51 +109,84 @@ def cargar_datos_supabase() -> pd.DataFrame:
         },
     )
     with urllib.request.urlopen(req, timeout=25) as resp:
-        filas = json.loads(resp.read().decode("utf-8"))
-    return pd.DataFrame(filas)
+        return json.loads(resp.read().decode("utf-8"))
 
 
-def _a_minutos(serie: pd.Series) -> pd.Series:
-    """Convierte 'HH:MM' o 'HH:MM:SS' a minutos desde medianoche."""
-    def parse(x):
-        if not isinstance(x, str):
-            return np.nan
-        x = x.strip()
-        if x in ("", "Sin Datos", "nan", "None", "00:00"):
-            return np.nan
-        partes = x.split(":")
+@st.cache_data(ttl=120, show_spinner="Consultando Supabase…")
+def cargar_datos_supabase():
+    """Descarga TODAS las filas paginando de a 1.000. Devuelve (df, truncado)."""
+    lote, orden_ok = None, None
+    for orden in ORDENES:
         try:
-            h = int(partes[0])
-            m = int(partes[1]) if len(partes) > 1 else 0
-            return h * 60 + m
-        except (ValueError, IndexError):
-            return np.nan
-    return serie.apply(parse)
+            lote = _pedir(orden, 0)
+            orden_ok = orden
+            break
+        except urllib.error.HTTPError as e:
+            if e.code != 400:      # 400 = columna de desempate inexistente
+                raise
+    if lote is None:
+        raise RuntimeError("Supabase rechazó todas las variantes de ordenamiento.")
+
+    filas = list(lote)
+    pagina = 1
+    while len(lote) == PAGINA and pagina < MAX_PAGINAS:
+        lote = _pedir(orden_ok, pagina * PAGINA)
+        filas.extend(lote)
+        pagina += 1
+    truncado = len(lote) == PAGINA
+    return pd.DataFrame(filas), truncado
 
 
-def limpiar_df(df: pd.DataFrame) -> pd.DataFrame:
+_HM = re.compile(r"(\d{1,2}):(\d{2})")
+
+
+def a_minutos(serie: pd.Series) -> pd.Series:
+    """'HH:MM' (o timestamp con hora) -> minutos desde medianoche. 00:00/inválido -> NaN."""
+    ext = serie.astype(str).str.extract(_HM)
+    h = pd.to_numeric(ext[0], errors="coerce")
+    m = pd.to_numeric(ext[1], errors="coerce")
+    mins = (h * 60 + m).where((h < 24) & (m < 60))
+    return mins.where(mins > 0)
+
+
+def diferencia(ini: pd.Series, fin: pd.Series, tope: int) -> pd.Series:
+    d = fin - ini
+    d = d.where(d >= 0, d + 1440)          # cruce de medianoche
+    return d.where(d <= tope)
+
+
+def turno(mins: pd.Series) -> pd.Series:
+    h = mins // 60
+    out = pd.Series("Sin hora", index=mins.index, dtype=object)
+    out[(h >= 6) & (h < 14)] = "Mañana (06-14)"
+    out[(h >= 14) & (h < 22)] = "Tarde (14-22)"
+    out[(h >= 22) | (h < 6)] = "Noche (22-06)"
+    out[mins.isna()] = "Sin hora"
+    return out
+
+
+def limpiar_df(df: pd.DataFrame, c_ini: str, c_lle: str, c_fin: str) -> pd.DataFrame:
     if df.empty:
         return df
 
     out = df.copy()
-    out["fecha_dt"] = pd.to_datetime(out.get("fecha_informe"), errors="coerce")
+    fecha = pd.to_datetime(out.get("fecha_informe"), errors="coerce")
+    if getattr(fecha.dt, "tz", None) is not None:
+        fecha = fecha.dt.tz_localize(None)
+    out["fecha_dt"] = fecha
+    out["fecha_d"] = fecha.dt.normalize()
+
+    if "procedimiento" not in out.columns:
+        out["procedimiento"] = "Sin Datos"
     out["procedimiento_limpio"] = (
-        out.get("procedimiento", pd.Series(dtype=str))
+        out["procedimiento"]
         .fillna("Sin Datos")
         .astype(str)
         .str.replace(r"^Procedimiento\s*:\s*", "", regex=True)
         .str.strip()
     )
 
-    cols_texto = [
-        "direccion", "calzada", "transito", "pistas",
-        "hora_inicio", "hora_llegada", "hora_creacion", "hora_termino",
-        "t1", "t2", "seguridad_publica", "transito_recursos",
-        "carabineros", "bomberos", "emergencias", "operador_cmu",
-        "ambulancia", "profesional_medico", "direcciones_participantes",
-        "descripcion", "nombre_archivo_pdf", "ruta_storage_pdf",
-    ]
-    for c in cols_texto:
+    for c in set(COLS_TEXTO + [c_ini, c_lle, c_fin]):
         if c not in out.columns:
             out[c] = "Sin Datos"
         else:
@@ -96,86 +197,88 @@ def limpiar_df(df: pd.DataFrame) -> pd.DataFrame:
                 .replace({"": "Sin Datos", "nan": "Sin Datos", "None": "Sin Datos"})
             )
 
-    # --- Tiempos operativos ---
-    out["min_inicio"] = _a_minutos(out["hora_inicio"])
-    out["min_llegada"] = _a_minutos(out["hora_llegada"])
-    out["min_termino"] = _a_minutos(out["hora_termino"])
-
-    # Si llegada < inicio, asumimos cruce de medianoche (+24h)
-    out["t_respuesta"] = out["min_llegada"] - out["min_inicio"]
-    out.loc[out["t_respuesta"] < 0, "t_respuesta"] += 24 * 60
-    out["t_cierre"] = out["min_termino"] - out["min_inicio"]
-    out.loc[out["t_cierre"] < 0, "t_cierre"] += 24 * 60
-
-    # Filtrar duraciones absurdas (> 6h) como dato corrupto
-    out.loc[out["t_respuesta"] > 360, "t_respuesta"] = np.nan
-    out.loc[out["t_cierre"] > 360, "t_cierre"] = np.nan
-
-    # --- SLA ---
-    out["cumple_sla"] = out["t_respuesta"].le(SLA_MINUTOS)
-    out.loc[out["t_respuesta"].isna(), "cumple_sla"] = np.nan
-
-    # --- Turno y día de semana ---
-    def turno(h):
-        if pd.isna(h):
-            return "Sin hora"
-        if 6 <= h < 14:
-            return "Mañana (06-14)"
-        if 14 <= h < 22:
-            return "Tarde (14-22)"
-        return "Noche (22-06)"
-
-    out["turno"] = out["min_inicio"].apply(turno)
-    out["dia_semana"] = out["fecha_dt"].dt.day_name(locale="es_ES") \
-        if hasattr(out["fecha_dt"].dt, "day_name") else out["fecha_dt"].dt.dayofweek.astype(str)
-
-    # --- Presencia de PDF y completitud ---
-    out["tiene_pdf"] = ~out["nombre_archivo_pdf"].isin(
-        ["Sin Datos", "nan", "None", ""]
-    )
-    out["datos_completos"] = (
-        out["t_respuesta"].notna() & out["t_cierre"].notna()
-    )
-
+    # Tiempos operativos
+    m_ini, m_lle, m_fin = a_minutos(out[c_ini]), a_minutos(out[c_lle]), a_minutos(out[c_fin])
+    out["ini_min"] = m_ini
+    out["resp_min"] = diferencia(m_ini, m_lle, MAX_RESP_MIN)
+    out["dur_min"] = diferencia(m_lle, m_fin, MAX_DUR_MIN)
+    out["turno"] = turno(m_ini)
     return out
 
 
-# ============================================================
-# Utilidades de cálculo
-# ============================================================
-def pct_delta(actual, anterior):
-    if anterior is None or anterior == 0 or pd.isna(anterior) or pd.isna(actual):
-        return None
-    return (actual - anterior) / anterior * 100
+# ───────────────────────── Utilidades de presentación ─────────────────────────
+def mostrar_grafico(chart):
+    try:
+        st.altair_chart(chart, width="stretch")
+    except Exception:
+        st.altair_chart(chart, use_container_width=True)
 
 
-def kpi_card(col, titulo, valor, delta=None, delta_pp=False, meta=None, invertir_color=False):
-    """Renderiza tarjeta KPI con delta y color semáforo."""
-    if delta is None:
-        color = "off"
-    else:
-        positivo_bueno = not invertir_color
-        bueno = (delta >= 0) == positivo_bueno
-        color = "normal" if bueno else "inverse"
-
-    col.metric(
-        label=titulo,
-        value=valor,
-        delta=None if delta is None else f"{delta:+.1f}{' pp' if delta_pp else '%'}",
-        delta_color=color,
-    )
-    if meta is not None:
-        col.caption(f"Meta: {meta}")
+def mostrar_tabla(df, **kw):
+    try:
+        st.dataframe(df, width="stretch", hide_index=True, **kw)
+    except Exception:
+        st.dataframe(df, use_container_width=True, hide_index=True, **kw)
 
 
-# ============================================================
-# App
-# ============================================================
+def titulo(texto: str):
+    st.markdown(f"##### {texto}")
+
+
+def pct_var(actual, previo):
+    return (actual - previo) / previo * 100 if previo and previo > 0 else np.nan
+
+
+def fmt(v, sufijo="", dec=0):
+    return "s/d" if pd.isna(v) else f"{v:.{dec}f}{sufijo}"
+
+
+def delta_txt(v, sufijo, dec=0):
+    return None if pd.isna(v) else f"{v:+.{dec}f}{sufijo}"
+
+
+def calcular_kpis(d: pd.DataFrame, meta: float) -> dict:
+    n = len(d)
+    r = d["resp_min"].dropna()
+    return {
+        "n": n,
+        "med": r.median() if len(r) else np.nan,
+        "p90": r.quantile(0.9) if len(r) else np.nan,
+        "dentro": (r <= meta).mean() * 100 if len(r) else np.nan,
+        "dur": d["dur_min"].median() if d["dur_min"].notna().any() else np.nan,
+        "comp": (d["resp_min"].notna() & d["dur_min"].notna()).mean() * 100 if n else np.nan,
+    }
+
+
+def calcular_periodo(periodo, ref_ini, ref_fin, rango):
+    if periodo.startswith("Últimos"):
+        dias = int(periodo.split()[1])
+        return ref_fin - timedelta(days=dias - 1), ref_fin
+    if periodo == "Mes actual":
+        return ref_fin.replace(day=1), ref_fin
+    if periodo == "Todo el historial":
+        return ref_ini, ref_fin
+    return rango
+
+
+def serie_bins(d: pd.DataFrame, freq: str, shift: pd.Timedelta, col=None) -> pd.Series:
+    t = d.dropna(subset=["fecha_d"])
+    if t.empty:
+        return pd.Series(dtype=float)
+    t = t.assign(f=t["fecha_d"] + shift).set_index("f").sort_index()
+    r = t.resample(freq, closed="left", label="left")
+    return r.size() if col is None else r[col].median()
+
+
+def a_largo(s: pd.Series, nombre: str) -> pd.DataFrame:
+    return s.rename("v").rename_axis("f").reset_index().assign(serie=nombre)
+
+
+# ───────────────────────── Carga ─────────────────────────
 st.title("🚨 Dashboard Operativo — Informes de Emergencia (GRRD)")
-st.caption("Monitoreo desde Supabase (`inf-emergencias`) · Enfoque en tiempo de respuesta y cumplimiento SLA")
 
 try:
-    df_raw = cargar_datos_supabase()
+    df_raw, truncado = cargar_datos_supabase()
 except Exception as e:
     st.error(f"Error al consultar Supabase: {e}")
     st.stop()
@@ -184,306 +287,415 @@ if df_raw.empty:
     st.warning("No se encontraron registros en `inf-emergencias`.")
     st.stop()
 
-df = limpiar_df(df_raw)
-
-# --- Filtros con presets ---
-st.sidebar.header("Período")
-fechas_validas = df["fecha_dt"].dropna()
-min_f = fechas_validas.min().date()
-max_f = fechas_validas.max().date()
-hoy = max_f
-
-preset = st.sidebar.radio(
-    "Rango",
-    ["Últimos 7 días", "Últimos 30 días", "Mes actual", "Personalizado"],
-    index=1,
-)
-if preset == "Últimos 7 días":
-    f_ini, f_fin = hoy - pd.Timedelta(days=6), hoy
-elif preset == "Últimos 30 días":
-    f_ini, f_fin = hoy - pd.Timedelta(days=29), hoy
-elif preset == "Mes actual":
-    f_ini = hoy.replace(day=1)
-    f_fin = hoy
-else:
-    rango = st.sidebar.date_input(
-        "Rango personalizado", value=(min_f, max_f),
-        min_value=min_f, max_value=max_f,
+if truncado:
+    st.warning(
+        f"Se alcanzó el límite de {MAX_PAGINAS * PAGINA:,} filas: puede haber informes antiguos sin cargar."
     )
-    if isinstance(rango, tuple) and len(rango) == 2:
-        f_ini, f_fin = rango
-    else:
-        f_ini, f_fin = min_f, max_f
 
-f_ini = pd.Timestamp(f_ini)
-f_fin = pd.Timestamp(f_fin)
+# ───────────────────────── Barra lateral ─────────────────────────
+st.sidebar.header("Filtros")
+c_per = st.sidebar.container()
+c_fil = st.sidebar.container()
+c_meta = st.sidebar.container()
+c_adv = st.sidebar.expander("Avanzado")
+c_btn = st.sidebar.container()
 
-df_periodo = df[(df["fecha_dt"] >= f_ini) & (df["fecha_dt"] <= f_fin + pd.Timedelta(days=1))].copy()
+KEYS_FILTROS = ("f_periodo", "f_rango", "f_proc", "f_turno", "f_dir", "f_op", "f_solo")
 
-# Período anterior (misma duración, inmediatamente antes)
-duracion = (f_fin - f_ini).days + 1
-f_ini_ant = f_ini - pd.Timedelta(days=duracion)
-f_fin_ant = f_ini - pd.Timedelta(days=1)
-df_anterior = df[(df["fecha_dt"] >= f_ini_ant) & (df["fecha_dt"] <= f_fin_ant + pd.Timedelta(days=1))].copy()
 
-# --- Filtros avanzados ---
-with st.sidebar.expander("Filtros avanzados"):
-    procs_disponibles = sorted(df_periodo["procedimiento_limpio"].unique().tolist())
-    procs_sel = st.multiselect("Procedimiento", procs_disponibles, default=[])
-    operadores_disp = sorted(
-        [x for x in df_periodo["operador_cmu"].unique().tolist()
-         if x not in ("Sin Datos", "00:00", "No")]
+def limpiar_filtros():
+    for k in KEYS_FILTROS:
+        st.session_state.pop(k, None)
+
+
+with c_meta:
+    st.markdown("**Metas y alertas**")
+    META = st.number_input("Meta de respuesta (min)", min_value=1.0, value=10.0, step=1.0, key="meta")
+    UMBRAL_CRECIMIENTO = st.number_input("Alerta si un procedimiento sube (%)", min_value=5, value=25, step=5)
+    UMBRAL_COMPLETITUD = st.number_input("Mínimo de datos completos (%)", min_value=10, value=90, step=5)
+
+# Definición de tiempos (editable)
+opciones_hora = list(dict.fromkeys(
+    [c for c in df_raw.columns if c.startswith("hora_")]
+    + [c for c in ("t1", "t2") if c in df_raw.columns]
+    + ["hora_inicio", "hora_llegada", "hora_termino"]
+))
+
+
+def _idx(nombre):
+    return opciones_hora.index(nombre) if nombre in opciones_hora else 0
+
+
+with c_adv:
+    st.caption("Definición de tiempos")
+    COL_INI = st.selectbox("Inicio", opciones_hora, index=_idx("hora_inicio"), key="c_ini")
+    COL_LLE = st.selectbox("Llegada", opciones_hora, index=_idx("hora_llegada"), key="c_lle")
+    COL_FIN = st.selectbox("Término", opciones_hora, index=_idx("hora_termino"), key="c_fin")
+
+df = limpiar_df(df_raw, COL_INI, COL_LLE, COL_FIN)
+
+fechas_validas = df["fecha_d"].dropna()
+if fechas_validas.empty:
+    st.warning("Ningún informe tiene una fecha válida en `fecha_informe`.")
+    st.stop()
+sin_fecha = int(df["fecha_d"].isna().sum())
+ref_ini, ref_fin = fechas_validas.min().date(), fechas_validas.max().date()
+
+with c_per:
+    periodo = st.selectbox("Período", PERIODOS, index=1, key="f_periodo")
+    rango = None
+    if periodo == "Personalizado":
+        sel = st.date_input(
+            "Rango", value=(ref_ini, ref_fin), min_value=ref_ini, max_value=ref_fin, key="f_rango"
+        )
+        if isinstance(sel, (tuple, list)) and len(sel) == 2:
+            rango = tuple(sel)
+        else:
+            st.info("Selecciona fecha de inicio y de término.")
+            rango = (ref_ini, ref_fin)
+f_ini, f_fin = calcular_periodo(periodo, ref_ini, ref_fin, rango)
+n_dias = (f_fin - f_ini).days + 1
+p_fin = f_ini - timedelta(days=1)
+p_ini = p_fin - timedelta(days=n_dias - 1)
+
+with c_fil:
+    procs_sel = st.multiselect(
+        "Procedimiento", sorted(df["procedimiento_limpio"].unique().tolist()), key="f_proc"
     )
-    op_sel = st.multiselect("Operador CMU", operadores_disp, default=[])
-    turnos_disp = sorted(df_periodo["turno"].unique().tolist())
-    turnos_sel = st.multiselect("Turno", turnos_disp, default=[])
-    solo_sla = st.checkbox("Solo incumplimientos SLA", value=False)
+    turnos_sel = st.multiselect(
+        "Turno", ["Mañana (06-14)", "Tarde (14-22)", "Noche (22-06)"], key="f_turno"
+    )
+    texto_dir = st.text_input("Dirección contiene…", key="f_dir")
 
+with c_adv:
+    st.caption("Supervisión interna")
+    operadores = sorted([x for x in df["operador_cmu"].unique().tolist() if x not in SIN_DATO])
+    ops_sel = st.multiselect("Operador CMU", operadores, key="f_op")
+
+with c_btn:
+    st.button("Limpiar filtros", on_click=limpiar_filtros)
+    if st.button("Actualizar datos"):
+        st.cache_data.clear()
+        st.rerun()
+
+# ───────────────────────── Aplicar filtros ─────────────────────────
+base = df
 if procs_sel:
-    df_periodo = df_periodo[df_periodo["procedimiento_limpio"].isin(procs_sel)]
-    df_anterior = df_anterior[df_anterior["procedimiento_limpio"].isin(procs_sel)]
-if op_sel:
-    df_periodo = df_periodo[df_periodo["operador_cmu"].isin(op_sel)]
-    df_anterior = df_anterior[df_anterior["operador_cmu"].isin(op_sel)]
+    base = base[base["procedimiento_limpio"].isin(procs_sel)]
 if turnos_sel:
-    df_periodo = df_periodo[df_periodo["turno"].isin(turnos_sel)]
-    df_anterior = df_anterior[df_anterior["turno"].isin(turnos_sel)]
-if solo_sla:
-    df_periodo = df_periodo[df_periodo["cumple_sla"] == False]
-    df_anterior = df_anterior[df_anterior["cumple_sla"] == False]
+    base = base[base["turno"].isin(turnos_sel)]
+if texto_dir.strip():
+    base = base[base["direccion"].str.contains(texto_dir.strip(), case=False, regex=False)]
+if ops_sel:
+    base = base[base["operador_cmu"].isin(ops_sel)]
 
-if df_periodo.empty:
-    st.warning("No hay registros para los filtros seleccionados.")
+cur = base[(base["fecha_d"] >= pd.Timestamp(f_ini)) & (base["fecha_d"] <= pd.Timestamp(f_fin))]
+prev = base[(base["fecha_d"] >= pd.Timestamp(p_ini)) & (base["fecha_d"] <= pd.Timestamp(p_fin))]
+hay_prev = len(prev) > 0 and periodo != "Todo el historial"
+
+nombre_periodo = (
+    periodo if periodo not in ("Personalizado",)
+    else f"{f_ini:%d/%m/%Y} a {f_fin:%d/%m/%Y}"
+)
+st.caption(
+    f"{nombre_periodo} · {f_ini:%d/%m/%Y} → {f_fin:%d/%m/%Y} · "
+    f"comparado con {p_ini:%d/%m/%Y} → {p_fin:%d/%m/%Y}"
+    + (f" · {sin_fecha} informes sin fecha válida excluidos" if sin_fecha else "")
+)
+
+if cur.empty:
+    st.warning("No hay informes para el período y filtros seleccionados.")
     st.stop()
 
-# --- Banner de alertas dinámico ---
-alertas = []
-t_resp_med = df_periodo["t_respuesta"].median()
-p90_resp = df_periodo["t_respuesta"].quantile(0.9)
-sla_rate = df_periodo["cumple_sla"].mean()
-pdf_rate = df_periodo["tiene_pdf"].mean()
-completos_rate = df_periodo["datos_completos"].mean()
-faltantes_rate = 1 - completos_rate
+k = calcular_kpis(cur, META)
+kp = calcular_kpis(prev, META) if hay_prev else None
 
-# Días consecutivos sobre meta de p90
-serie_p90_diaria = (
-    df_periodo.dropna(subset=["t_respuesta"])
-    .groupby(df_periodo["fecha_dt"].dt.date)["t_respuesta"]
-    .quantile(0.9)
-    .sort_index()
-)
-dias_sobre_meta = 0
-for v in serie_p90_diaria[::-1]:
-    if v > META_RESPUESTA_MEDIANA * 1.5:  # p90 > 1.5x meta
-        dias_sobre_meta += 1
-    else:
-        break
+# ───────────────────────── 1. Semáforo + titular ─────────────────────────
+vc = cur["procedimiento_limpio"].value_counts()
+top_proc, top_share = vc.index[0], vc.iloc[0] / len(cur) * 100
+var_n = pct_var(k["n"], kp["n"]) if kp else np.nan
 
-if dias_sobre_meta >= DIAS_ALERTA_P90:
-    alertas.append(("error", f"🔴 Tiempo de respuesta p90 sobre la meta durante {dias_sobre_meta} días consecutivos (p90 actual: {p90_resp:.1f} min)."))
-
-peor_turno = (
-    df_periodo.dropna(subset=["cumple_sla"])
-    .groupby("turno")["cumple_sla"].mean()
-    .sort_values()
-)
-if not peor_turno.empty and peor_turno.iloc[0] < UMBRAL_SLA_TURNO:
-    alertas.append(("warning", f"🟠 El turno **{peor_turno.index[0]}** tiene cumplimiento SLA de {peor_turno.iloc[0]*100:.0f}% (umbral {UMBRAL_SLA_TURNO*100:.0f}%)."))
-
-if pdf_rate < 0.85:
-    alertas.append(("warning", f"🟡 {((1-pdf_rate)*100):.0f}% de informes sin PDF adjunto este período."))
-
-if faltantes_rate > UMBRAL_DATOS_FALTANTES:
-    alertas.append(("warning", f"🟡 {faltantes_rate*100:.0f}% de informes con horas incompletas — revisar calidad de dato."))
-
-if not alertas:
-    st.success("🟢 Operación dentro de parámetros en el período seleccionado.")
+partes = [f"**{nombre_periodo}: {k['n']} informes**"]
+partes[0] += f" ({var_n:+.0f}% vs. período anterior)" if not pd.isna(var_n) else " (sin período anterior para comparar)"
+if pd.isna(k["med"]):
+    partes.append("No hay horas válidas para calcular tiempos de respuesta.")
 else:
-    for nivel, msg in alertas:
-        getattr(st, nivel)(msg)
+    estado = "sobre" if k["med"] > META else "dentro de"
+    partes.append(f"Respuesta mediana **{k['med']:.0f} min**, {estado} la meta de {META:g} min.")
+partes.append(f"**{top_proc}** concentra el {top_share:.0f}% de los casos.")
+titular = " ".join(partes)
+
+alertas = []  # (severidad, texto)  1=rojo 2=naranja 3=amarillo
+if not pd.isna(k["med"]) and k["med"] > META:
+    alertas.append((1, f"🔴 La mediana de respuesta ({k['med']:.0f} min) supera la meta ({META:g} min)."))
+if not pd.isna(k["p90"]) and k["p90"] > 2 * META:
+    alertas.append((2, f"🟠 1 de cada 10 casos tarda más de {k['p90']:.0f} min en llegar."))
+if hay_prev:
+    cp, pp = cur["procedimiento_limpio"].value_counts(), prev["procedimiento_limpio"].value_counts()
+    sube = []
+    for proc, n_c in cp.items():
+        n_p = int(pp.get(proc, 0))
+        if n_c >= 5 and (n_p == 0 or (n_c / n_p - 1) * 100 >= UMBRAL_CRECIMIENTO):
+            sube.append((n_c - n_p, proc, n_p, n_c))
+    for _, proc, n_p, n_c in sorted(sube, reverse=True)[:3]:
+        txt = f"sube {pct_var(n_c, n_p):.0f}% ({n_p} → {n_c})" if n_p else f"aparece con {n_c} casos (antes 0)"
+        alertas.append((2, f"🟠 {proc} {txt}."))
+if not pd.isna(k["comp"]) and k["comp"] < UMBRAL_COMPLETITUD:
+    n_inc = int((cur["resp_min"].isna() | cur["dur_min"].isna()).sum())
+    alertas.append((3, f"🟡 Solo {k['comp']:.0f}% de los informes tiene horas completas "
+                       f"({n_inc} con inicio, llegada o término faltante o inválido): los tiempos pierden fiabilidad."))
+
+alertas.sort(key=lambda a: a[0])
+if not alertas:
+    alertas = [(0, "🟢 Sin alertas: tiempos dentro de la meta y datos completos.")]
+cuerpo = titular + "\n\n" + "\n".join(f"- {t}" for _, t in alertas)
+severidad = alertas[0][0]
+if severidad == 1:
+    st.error(cuerpo, icon="🚨")
+elif severidad in (2, 3):
+    st.warning(cuerpo, icon="⚠️")
+else:
+    st.success(cuerpo, icon="✅")
+
+# ───────────────────────── 2. KPIs ─────────────────────────
+c1, c2, c3, c4, c5 = st.columns(5)
+c1.metric(
+    "Informes", f"{k['n']}",
+    delta_txt(var_n, "% vs. anterior"), delta_color="off",
+)
+c2.metric(
+    "Respuesta mediana", fmt(k["med"], " min"),
+    delta_txt(k["med"] - kp["med"], " min", 1) if kp else None, delta_color="inverse",
+    help=f"Percentil 90: {fmt(k['p90'], ' min')}. Meta: {META:g} min. Inicio → llegada.",
+)
+c3.metric(
+    "Dentro de meta", fmt(k["dentro"], "%"),
+    delta_txt(k["dentro"] - kp["dentro"], " pp") if kp else None,
+    help=f"% de casos con respuesta ≤ {META:g} min.",
+)
+c4.metric(
+    "Duración mediana", fmt(k["dur"], " min"),
+    delta_txt(k["dur"] - kp["dur"], " min", 1) if kp else None, delta_color="inverse",
+    help="Llegada → término.",
+)
+c5.metric(
+    "Datos completos", fmt(k["comp"], "%"),
+    delta_txt(k["comp"] - kp["comp"], " pp") if kp else None,
+    help="Informes con inicio, llegada y término válidos.",
+)
 
 st.divider()
 
-# --- Banda 1: KPIs con delta ---
-st.subheader("¿Cómo vamos?")
-t_resp_med_ant = df_anterior["t_respuesta"].median() if not df_anterior.empty else None
-sla_ant = df_anterior["cumple_sla"].mean() if not df_anterior.empty else None
-n_act = len(df_periodo)
-n_ant = len(df_anterior) if not df_anterior.empty else 0
-t_cierre_med = df_periodo["t_cierre"].median()
-t_cierre_med_ant = df_anterior["t_cierre"].median() if not df_anterior.empty else None
-pdf_ant = df_anterior["tiene_pdf"].mean() if not df_anterior.empty else None
-
-c1, c2, c3 = st.columns(3)
-kpi_card(
-    c1, "Tiempo resp. mediana",
-    f"{t_resp_med:.1f} min" if pd.notna(t_resp_med) else "—",
-    delta=pct_delta(t_resp_med, t_resp_med_ant),
-    meta=f"≤ {META_RESPUESTA_MEDIANA} min",
-    invertir_color=True,
-)
-kpi_card(
-    c2, "% dentro SLA",
-    f"{sla_rate*100:.0f}%" if pd.notna(sla_rate) else "—",
-    delta=None if sla_ant is None else (sla_rate - sla_ant) * 100,
-    delta_pp=True,
-    meta=f"≤ {SLA_MINUTOS} min de llegada",
-)
-kpi_card(
-    c3, "Total informes",
-    f"{n_act:,}",
-    delta=pct_delta(n_act, n_ant),
-    meta=f"{duracion} días",
-)
-
-c4, c5, c6 = st.columns(3)
-kpi_card(
-    c4, "Tiempo cierre mediana",
-    f"{t_cierre_med:.0f} min" if pd.notna(t_cierre_med) else "—",
-    delta=pct_delta(t_cierre_med, t_cierre_med_ant),
-    invertir_color=True,
-)
-kpi_card(
-    c5, "% con PDF adjunto",
-    f"{pdf_rate*100:.0f}%" if pd.notna(pdf_rate) else "—",
-    delta=None if pdf_ant is None else (pdf_rate - pdf_ant) * 100,
-    delta_pp=True,
-)
-kpi_card(
-    c6, "Completitud de datos",
-    f"{completos_rate*100:.0f}%",
-    meta=f"≥ {(1-UMBRAL_DATOS_FALTANTES)*100:.0f}%",
-)
-
-st.divider()
-
-# --- Banda 2: Tendencias y comparativas ---
-st.subheader("¿Dónde y cuándo?")
+# ───────────────────────── 3. Tendencias ─────────────────────────
 col_izq, col_der = st.columns(2)
+freq = "D" if n_dias <= 45 else "W-MON"
+unidad = "día" if freq == "D" else "semana"
+shift = pd.Timedelta(days=n_dias)
 
 with col_izq:
-    st.markdown("**Evolución del tiempo de respuesta** (mediana y p90)")
-    diario = (
-        df_periodo.dropna(subset=["t_respuesta"])
-        .groupby(df_periodo["fecha_dt"].dt.date)["t_respuesta"]
-        .agg(mediana="median", p90=lambda s: s.quantile(0.9))
-        .reset_index()
-        .rename(columns={"fecha_dt": "fecha"})
-    )
-    if not diario.empty:
-        diario["fecha"] = pd.to_datetime(diario["fecha"])
-        base = alt.Chart(diario).encode(
-            x=alt.X("fecha:T", title=None),
-            tooltip=["fecha:T", alt.Tooltip("mediana:Q", format=".1f"),
-                     alt.Tooltip("p90:Q", format=".1f")],
-        )
-        linea_med = base.mark_line(color="#1f77b4", strokeWidth=2.5).encode(
-            y=alt.Y("mediana:Q", title="Minutos"),
-        )
-        linea_p90 = base.mark_line(color="#ff7f0e", strokeDash=[6, 3]).encode(
-            y="p90:Q",
-        )
-        meta_line = alt.Chart(pd.DataFrame({"y": [SLA_MINUTOS]})).mark_rule(
-            color="red", strokeDash=[4, 4]
-        ).encode(y="y:Q")
-        st.altair_chart(
-            (linea_med + linea_p90 + meta_line).properties(height=320),
-            use_container_width=True,
-        )
-        st.caption(f"Línea roja = SLA ({SLA_MINUTOS} min). Azul = mediana; naranja punteada = p90.")
+    tab_vol, tab_resp = st.tabs(["Volumen", "Tiempo de respuesta"])
+
+    with tab_vol:
+        v_cur = serie_bins(cur, freq, pd.Timedelta(0))
+        v_prev = serie_bins(prev, freq, shift) if hay_prev else pd.Series(dtype=float)
+        if hay_prev and abs(var_n) >= 2:
+            titulo(f"Los informes {'subieron' if var_n > 0 else 'bajaron'} {abs(var_n):.0f}% frente al período anterior")
+        elif hay_prev:
+            titulo("El volumen de informes se mantiene estable frente al período anterior")
+        else:
+            titulo(f"Informes por {unidad}")
+        size = int(max(3, min(18, 520 / max(len(v_cur), 1) * 0.7)))
+        capas = [
+            alt.Chart(a_largo(v_cur, "Actual")).mark_bar(size=size, color=TEAL).encode(
+                x=alt.X("f:T", title=None),
+                y=alt.Y("v:Q", title="Informes"),
+                tooltip=[alt.Tooltip("f:T", title="Desde"), alt.Tooltip("v:Q", title="Informes")],
+            )
+        ]
+        if not v_prev.empty:
+            capas.append(
+                alt.Chart(a_largo(v_prev, "Período anterior")).mark_line(
+                    color=GRIS, strokeDash=[4, 3], point=True
+                ).encode(x="f:T", y="v:Q")
+            )
+        if freq == "D":
+            ma = v_cur.rolling(7, min_periods=1).mean()
+            capas.append(
+                alt.Chart(a_largo(ma, "Media móvil 7 días")).mark_line(color=AMBAR, strokeWidth=3).encode(
+                    x="f:T", y="v:Q"
+                )
+            )
+        mostrar_grafico(alt.layer(*capas).properties(height=280))
+        leyenda = "Barras: período actual"
+        if not v_prev.empty:
+            leyenda += " · gris punteado: período anterior"
+        if freq == "D":
+            leyenda += " · ámbar: media móvil 7 días"
+        st.caption(leyenda)
+
+    with tab_resp:
+        r_cur = serie_bins(cur, freq, pd.Timedelta(0), "resp_min").dropna()
+        if r_cur.empty:
+            st.info("No hay tiempos de respuesta válidos en este período.")
+        else:
+            sobre = int((r_cur > META).sum())
+            titulo(f"{sobre} de {len(r_cur)} {unidad}s con respuesta mediana sobre la meta")
+            capas = [
+                alt.Chart(a_largo(r_cur, "Actual")).mark_line(color=TEAL, point=True, strokeWidth=3).encode(
+                    x=alt.X("f:T", title=None),
+                    y=alt.Y("v:Q", title="Minutos (mediana)"),
+                    tooltip=[alt.Tooltip("f:T", title="Desde"), alt.Tooltip("v:Q", title="Mediana (min)", format=".1f")],
+                ),
+                alt.Chart(pd.DataFrame({"m": [META]})).mark_rule(color=ROJO, strokeDash=[5, 4]).encode(y="m:Q"),
+            ]
+            if hay_prev:
+                r_prev = serie_bins(prev, freq, shift, "resp_min").dropna()
+                if not r_prev.empty:
+                    capas.append(
+                        alt.Chart(a_largo(r_prev, "Período anterior")).mark_line(
+                            color=GRIS, strokeDash=[4, 3], point=True
+                        ).encode(x="f:T", y="v:Q")
+                    )
+            mostrar_grafico(alt.layer(*capas).properties(height=280))
+            st.caption(f"Línea roja: meta de {META:g} min" + (" · gris punteado: período anterior" if hay_prev else ""))
 
 with col_der:
-    st.markdown("**Mapa de calor: informes por día y turno**")
-    heat = (
-        df_periodo.assign(dia=df_periodo["fecha_dt"].dt.day_name())
-        .groupby(["dia", "turno"]).size().reset_index(name="n")
-    )
-    orden_dias = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-    mapa_dias = dict(zip(orden_dias, ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]))
-    heat["dia"] = heat["dia"].map(mapa_dias).fillna(heat["dia"])
-    if not heat.empty:
-        chart = alt.Chart(heat).mark_rect().encode(
-            x=alt.X("turno:N", title=None, sort=None),
-            y=alt.Y("dia:N", title=None, sort=["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]),
-            color=alt.Color("n:Q", title="Informes", scale=alt.Scale(scheme="blues")),
-            tooltip=["dia", "turno", "n"],
-        ).properties(height=320)
-        st.altair_chart(chart, use_container_width=True)
+    tab_calor, tab_inst = st.tabs(["Carga por día y hora", "Instituciones que participan"])
+
+    with tab_calor:
+        h = cur.dropna(subset=["fecha_d", "ini_min"]).copy()
+        if h.empty:
+            st.info("No hay horas de inicio válidas para armar el mapa de calor.")
+        else:
+            h["dia"] = h["fecha_d"].dt.dayofweek.map(dict(enumerate(DIAS)))
+            h["hora"] = (h["ini_min"] // 60).astype(int)
+            g = h.groupby(["dia", "hora"]).size().reset_index(name="n")
+            pico = g.loc[g["n"].idxmax()]
+            titulo(f"Mayor carga: {pico['dia']} a las {int(pico['hora']):02d}:00 ({int(pico['n'])} informes)")
+            mostrar_grafico(
+                alt.Chart(g).mark_rect().encode(
+                    x=alt.X("hora:O", title="Hora de inicio"),
+                    y=alt.Y("dia:O", sort=DIAS, title=None),
+                    color=alt.Color("n:Q", title="Informes", scale=alt.Scale(scheme="oranges")),
+                    tooltip=[
+                        alt.Tooltip("dia:O", title="Día"),
+                        alt.Tooltip("hora:O", title="Hora"),
+                        alt.Tooltip("n:Q", title="Informes"),
+                    ],
+                ).properties(height=280)
+            )
+
+    with tab_inst:
+        filas = []
+        for col, nombre in INSTITUCIONES.items():
+            if col in df_raw.columns:
+                filas.append({"inst": nombre, "pct": (~cur[col].isin(SIN_DATO)).mean() * 100})
+        if not filas:
+            st.info("No hay columnas de instituciones en los datos.")
+        else:
+            inst = pd.DataFrame(filas).sort_values("pct", ascending=False)
+            titulo(f"{inst.iloc[0]['inst']} participa en el {inst.iloc[0]['pct']:.0f}% de los informes")
+            barras = alt.Chart(inst).mark_bar(color=TEAL).encode(
+                x=alt.X("pct:Q", title="% de informes", scale=alt.Scale(domain=[0, 100])),
+                y=alt.Y("inst:N", sort="-x", title=None),
+                tooltip=[alt.Tooltip("inst:N", title="Institución"), alt.Tooltip("pct:Q", title="%", format=".0f")],
+            )
+            texto = barras.mark_text(align="left", dx=4, color=GRIS).encode(text=alt.Text("pct:Q", format=".0f"))
+            mostrar_grafico((barras + texto).properties(height=280))
 
 st.divider()
 
-# --- Banda 3: Acción ---
-st.subheader("¿Qué está pasando?")
+# ───────────────────────── 4. Por procedimiento ─────────────────────────
 col_a, col_b = st.columns(2)
 
 with col_a:
-    st.markdown("**Top procedimientos por tiempo de respuesta** (no por volumen)")
-    por_proc = (
-        df_periodo.dropna(subset=["t_respuesta"])
-        .groupby("procedimiento_limpio")["t_respuesta"]
-        .agg(mediana="median", n="size")
-        .reset_index()
-        .query("n >= 3")
-        .sort_values("mediana", ascending=False)
-        .head(10)
+    top = vc.head(10)
+    par = pd.DataFrame({"proc": top.index, "n": top.values})
+    par["acum"] = par["n"].cumsum() / len(cur) * 100
+    par["etq"] = par.apply(lambda r: f"{int(r['n'])} · {r['acum']:.0f}% acum.", axis=1)
+    share3 = vc.head(3).sum() / len(cur) * 100
+    titulo(f"Los 3 procedimientos principales concentran el {share3:.0f}% de los informes")
+    b = alt.Chart(par).mark_bar(color=TEAL).encode(
+        x=alt.X("n:Q", title="Informes"),
+        y=alt.Y("proc:N", sort="-x", title=None, axis=alt.Axis(labelLimit=260)),
+        tooltip=[alt.Tooltip("proc:N", title="Procedimiento"), alt.Tooltip("n:Q", title="Informes"),
+                 alt.Tooltip("acum:Q", title="% acumulado", format=".0f")],
     )
-    if not por_proc.empty:
-        bars = alt.Chart(por_proc).mark_bar(color="#c44e52").encode(
-            x=alt.X("mediana:Q", title="Minutos (mediana)"),
-            y=alt.Y("procedimiento_limpio:N", sort="-x", title=None),
-            tooltip=["procedimiento_limpio", alt.Tooltip("mediana:Q", format=".1f"), "n"],
-        )
-        meta_proc = alt.Chart(pd.DataFrame({"x": [META_RESPUESTA_MEDIANA]})).mark_rule(
-            color="black", strokeDash=[4, 4]
-        ).encode(x="x:Q")
-        st.altair_chart(
-            (bars + meta_proc).properties(height=350), use_container_width=True
-        )
-        st.caption(f"Línea negra = meta ({META_RESPUESTA_MEDIANA} min). Filtrado a procedimientos con ≥3 informes.")
-    else:
-        st.info("Sin datos suficientes por procedimiento en el período.")
+    t = b.mark_text(align="left", dx=4, color=GRIS).encode(text="etq:N")
+    mostrar_grafico((b + t).properties(height=max(220, 32 * len(par))))
 
 with col_b:
-    st.markdown("**Top 10 alertas: informes con SLA incumplido**")
-    alertas_df = (
-        df_periodo[df_periodo["cumple_sla"] == False]
-        .sort_values("t_respuesta", ascending=False)
-        [["fecha_informe", "procedimiento_limpio", "direccion",
-          "hora_inicio", "hora_llegada", "t_respuesta", "operador_cmu"]]
-        .head(10)
+    gp = (
+        cur.dropna(subset=["resp_min"])
+        .groupby("procedimiento_limpio")["resp_min"]
+        .agg(mediana="median", casos="count")
+        .reset_index()
     )
-    if alertas_df.empty:
-        st.success("Sin incumplimientos SLA en el período seleccionado.")
+    gp = gp[gp["casos"] >= MIN_CASOS_PROC].sort_values("mediana", ascending=False).head(10)
+    if gp.empty:
+        titulo("Respuesta por procedimiento")
+        st.info(f"Ningún procedimiento tiene al menos {MIN_CASOS_PROC} casos con tiempos válidos.")
     else:
-        st.dataframe(
-            alertas_df.rename(columns={
-                "procedimiento_limpio": "Procedimiento",
-                "t_respuesta": "Min. respuesta",
-            }),
-            use_container_width=True, hide_index=True,
+        sobre = int((gp["mediana"] > META).sum())
+        titulo(
+            f"{sobre} de {len(gp)} procedimientos superan la meta de {META:g} min"
+            if sobre else "Todos los procedimientos están dentro de la meta de respuesta"
         )
+        gp["etq"] = gp.apply(lambda r: f"{r['mediana']:.0f} min ({int(r['casos'])} casos)", axis=1)
+        b = alt.Chart(gp).mark_bar().encode(
+            x=alt.X("mediana:Q", title="Respuesta mediana (min)"),
+            y=alt.Y("procedimiento_limpio:N", sort="-x", title=None, axis=alt.Axis(labelLimit=260)),
+            color=alt.condition(alt.datum.mediana > META, alt.value(ROJO), alt.value(TEAL)),
+            tooltip=[alt.Tooltip("procedimiento_limpio:N", title="Procedimiento"),
+                     alt.Tooltip("mediana:Q", title="Mediana (min)", format=".1f"),
+                     alt.Tooltip("casos:Q", title="Casos")],
+        )
+        t = b.mark_text(align="left", dx=4, color=GRIS).encode(text="etq:N")
+        meta_rule = alt.Chart(pd.DataFrame({"m": [META]})).mark_rule(color=ROJO, strokeDash=[5, 4]).encode(x="m:Q")
+        mostrar_grafico((b + t + meta_rule).properties(height=max(220, 32 * len(gp))))
+        st.caption(f"Solo procedimientos con ≥ {MIN_CASOS_PROC} casos con tiempos válidos.")
 
-# --- Detalle completo colapsado ---
-with st.expander("📋 Ver todos los registros del período"):
+st.divider()
+
+# ───────────────────────── 5. Detalle ─────────────────────────
+with st.expander(f"Detalle de informes ({len(cur)})", expanded=False):
+    solo_fuera = st.checkbox(f"Solo casos fuera de meta (respuesta > {META:g} min)", key="f_solo")
+    det = cur[cur["resp_min"] > META] if solo_fuera else cur
+    det = det.sort_values(["resp_min", "fecha_dt"], ascending=[False, False], na_position="last").copy()
+    det["resp_min"] = det["resp_min"].round(1)
+    det["dur_min"] = det["dur_min"].round(1)
+
     cols_tabla = [
-        "fecha_informe", "n_procedimiento", "procedimiento_limpio",
-        "direccion", "hora_inicio", "hora_llegada", "hora_termino",
-        "t_respuesta", "t_cierre", "cumple_sla", "turno",
-        "emergencias", "operador_cmu", "bomberos", "carabineros",
-        "ambulancia", "nombre_archivo_pdf",
+        "fecha_informe", "n_procedimiento", "procedimiento_limpio", "direccion",
+        "hora_inicio", "hora_llegada", "hora_termino", "resp_min", "dur_min", "turno",
+        "emergencias", "bomberos", "carabineros", "ambulancia", "operador_cmu", "nombre_archivo_pdf",
     ]
-    cols_existentes = [c for c in cols_tabla if c in df_periodo.columns]
-    st.dataframe(df_periodo[cols_existentes], use_container_width=True, hide_index=True)
-    csv_bytes = df_periodo[cols_existentes].to_csv(index=False).encode("utf-8-sig")
+    cols_existentes = [c for c in cols_tabla if c in det.columns]
+    mostrar_tabla(
+        det[cols_existentes],
+        column_config={
+            "resp_min": st.column_config.NumberColumn("Respuesta (min)", format="%.1f"),
+            "dur_min": st.column_config.NumberColumn("Duración (min)", format="%.1f"),
+            "procedimiento_limpio": "Procedimiento",
+        },
+    )
     st.download_button(
-        label="Descargar vista filtrada (CSV)",
-        data=csv_bytes,
+        label="Descargar vista (CSV)",
+        data=det[cols_existentes].to_csv(index=False).encode("utf-8-sig"),
         file_name="emergencias_filtradas.csv",
         mime="text/csv",
     )
 
-st.caption(
-    f"Período: {f_ini.date()} → {f_fin.date()} · "
-    f"Comparación vs. {f_ini_ant.date()} → {f_fin_ant.date()} · "
-    f"SLA = {SLA_MINUTOS} min · Meta mediana = {META_RESPUESTA_MEDIANA} min"
-)
+with st.expander("Notas metodológicas"):
+    st.markdown(
+        f"""
+- **Respuesta** = `{COL_INI}` → `{COL_LLE}`. **Duración** = `{COL_LLE}` → `{COL_FIN}`.
+- `00:00`, vacíos y "Sin Datos" cuentan como dato faltante. Si la hora de llegada es menor que la de inicio se asume cruce de medianoche.
+- Se excluyen respuestas > {MAX_RESP_MIN} min y duraciones > {MAX_DUR_MIN} min (probable error de digitación).
+- Medianas y percentil 90 en lugar de promedios, para que un caso extremo no distorsione el indicador.
+- "Período anterior" = mismo número de días inmediatamente antes del período elegido. Los períodos relativos
+  ("Últimos 30 días") se cuentan desde la fecha del último informe cargado.
+- Los filtros de procedimiento, turno, dirección y operador se aplican a todo el tablero, también al período anterior.
+- {len(df_raw):,} informes cargados desde Supabase.
+"""
+    )
