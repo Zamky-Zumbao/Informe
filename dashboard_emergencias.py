@@ -594,9 +594,18 @@ st.caption("El informe incluye diseño institucional (modo oscuro), alertas, KPI
 
 if st.button("Generar PDF A3", type="primary", key="btn_pdf"):
     with st.spinner("Generando informe A3 con diseño institucional…"):
+        # Preparar datos para el PDF
         det_alertas = cur[cur["resp_min"] > META].sort_values("resp_min", ascending=False).head(10).copy()
-        filas_inst = [{"inst": nombre, "pct": (~cur[col].isin(SIN_DATO)).mean() * 100} for col, nombre in INSTITUCIONES.items() if col in df_raw.columns]
-        inst_pdf = pd.DataFrame(filas_inst).sort_values("pct", ascending=False) if filas_inst else None
+        
+        filas_inst = [
+            {"inst": nombre, "pct": (~cur[col].isin(SIN_DATO)).mean() * 100}
+            for col, nombre in INSTITUCIONES.items() if col in df_raw.columns
+        ]
+        # CORRECCIÓN: Si no hay datos, crear DataFrame vacío en lugar de None
+        if filas_inst:
+            inst_pdf = pd.DataFrame(filas_inst).sort_values("pct", ascending=False)
+        else:
+            inst_pdf = pd.DataFrame({"inst": ["Sin datos"], "pct": [0]})
 
         try:
             pdf_bytes = generar_pdf_a3_institucional(
