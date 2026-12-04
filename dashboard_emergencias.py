@@ -13,6 +13,7 @@ Credenciales: define SUPABASE_URL y SUPABASE_KEY en .streamlit/secrets.toml
 (o como variables de entorno). Los valores por defecto del final de la sección
 de configuración mantienen la app funcionando, pero conviene retirarlos del código.
 """
+import io
 import json
 import os
 import re
@@ -24,6 +25,20 @@ import altair as alt
 import numpy as np
 import pandas as pd
 import streamlit as st
+
+# --- Exportación PDF ---
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A3, landscape
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import mm
+from reportlab.platypus import (
+    PageBreak,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
+)
 
 st.set_page_config(
     page_title="Dashboard Emergencias GRRD",
@@ -92,6 +107,11 @@ COLS_TEXTO = [
     "ambulancia", "profesional_medico", "direcciones_participantes",
     "descripcion", "nombre_archivo_pdf", "ruta_storage_pdf",
 ]
+
+# --- Parámetros de exportación PDF ---
+PDF_MARGEN_MM = 14
+PDF_FONT_KPI = 9
+PDF_FONT_TABLA = 7.5
 
 
 # ───────────────────────── Datos ─────────────────────────
@@ -272,6 +292,208 @@ def serie_bins(d: pd.DataFrame, freq: str, shift: pd.Timedelta, col=None) -> pd.
 
 def a_largo(s: pd.Series, nombre: str) -> pd.DataFrame:
     return s.rename("v").rename_axis("f").reset_index().assign(serie=nombre)
+
+
+# ───────────────────────── Exportación PDF A3 ─────────────────────────
+def _tabla_pdf(data, col_widths=None, header_bg="#1f3a5f", font_size=PDF_FONT_TABLA):
+    """Tabla de reportlab con estilo corporativo."""
+    t = Table(data, colWidths=col_widths, repeatRows=1)
+    t.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor(header_bg)),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, -1), font_size),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#cccccc")),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1),
+                 [colors.white, colors.HexColor("#f4f6f8")]),
+                ("TOPPADDING", (0, 0), (-1, -1), 3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+            ]
+        )
+    )
+    return t
+
+
+def _alerta_a_texto(nivel: int, texto: str) -> str:
+    """Quita emojis/markdown y antepone etiqueta de severidad."""
+    etiqueta = {1: "CRÍTICO", 2: "ATENCIÓN", 3: "AVISO", 0: "OK"}.get(nivel, "INFO")
+    limpio = (
+        texto.replace("🔴", "").replace("🟠", "")
+        .replace("🟡", "").replace("🟢", "")
+        .replace("**", "").strip()
+    )
+    return f"[{etiqueta}] {limpio}"
+
+
+def generar_pdf_a3(
+    *,
+    k: dict,
+    kp: dict | None,
+    cur: pd.DataFrame,
+    prev: pd.DataFrame,
+    f_ini,
+    f_fin,
+    p_ini,
+    p_fin,
+    nombre_periodo: str,
+    meta: float,
+    var_n: float,
+    alertas: list,
+    top_proc: str,
+    top_share: float,
+    par: pd.DataFrame,
+    gp: pd.DataFrame,
+    det_alertas: pd.DataFrame,
+    instituciones: pd.DataFrame | None,
+    cols_def: dict,
+    total_cargados: int,
+) -> bytes:
+    """Construye el informe ejecutivo en PDF tamaño A3 horizontal."""
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=landscape(A3),          # 420 x 297 mm horizontal
+        leftMargin=PDF_MARGEN_MM * mm,
+        rightMargin=PDF_MARGEN_MM * mm,
+        topMargin=10 * mm,
+        bottomMargin=10 * mm,
+        title="Informe Ejecutivo Emergencias GRRD",
+        author="Dashboard GRRD",
+    )
+    styles = getSampleStyleSheet()
+    h1 = ParagraphStyle("h1", parent=styles["Heading1"], fontSize=18,
+                        textColor=colors.HexColor("#1f3a5f"), spaceAfter=2)
+    h2 = ParagraphStyle("h2", parent=styles["Heading2"], fontSize=12,
+                        textColor=colors.HexColor("#1f3a5f"),
+                        spaceBefore=6, spaceAfter=3)
+    small = ParagraphStyle("small", parent=styles["Normal"], fontSize=7.5,
+                           textColor=colors.HexColor("#555555"))
+    body = ParagraphStyle("body", parent=styles["Normal"], fontSize=8.5, leading=10.5)
+
+    story = []
+
+    # --- Encabezado ---
+    story.append(Paragraph("Informe Ejecutivo — Emergencias GRRD", h1))
+    story.append(Paragraph(
+        f"Período: <b>{f_ini:%d/%m/%Y}</b> → <b>{f_fin:%d/%m/%Y}</b> "
+        f"({nombre_periodo}) &nbsp;|&nbsp; "
+        f"Comparación: {p_ini:%d/%m/%Y} → {p_fin:%d/%m/%Y} &nbsp;|&nbsp; "
+        f"Meta respuesta: {meta:g} min",
+        small,
+    ))
+    story.append(Spacer(1, 3 * mm))
+
+    # --- Resumen ejecutivo ---
+    var_txt = f"{var_n:+.0f}% vs. anterior" if not pd.isna(var_n) else "sin período anterior"
+    story.append(Paragraph(
+        f"<b>{k['n']} informes</b> ({var_txt}). "
+        f"Respuesta mediana <b>{fmt(k['med'], ' min', 1)}</b> "
+        f"(p90 {fmt(k['p90'], ' min', 1)}); "
+        f"<b>{fmt(k['dentro'], '%', 0)}</b> dentro de meta; "
+        f"datos completos <b>{fmt(k['comp'], '%', 0)}</b>. "
+        f"Procedimiento dominante: <b>{top_proc}</b> ({top_share:.0f}% de los casos).",
+        body,
+    ))
+    story.append(Spacer(1, 2 * mm))
+
+    # --- Alertas ---
+    story.append(Paragraph("Alertas del período", h2))
+    for nivel, texto in alertas:
+        color = {1: "#c0392b", 2: "#e67e22", 3: "#b7950b", 0: "#27ae60"}.get(nivel, "#333333")
+        story.append(Paragraph(
+            f'<font color="{color}">●</font> {_alerta_a_texto(nivel, texto)}', body
+        ))
+    story.append(Spacer(1, 3 * mm))
+
+    # --- KPIs ---
+    story.append(Paragraph("KPIs clave", h2))
+    filas = [["KPI", "Valor", "Δ vs. período previo", "Referencia"]]
+    def _delta(actual, previo, sufijo, dec=0):
+        if kp is None or pd.isna(actual) or pd.isna(previo):
+            return "—"
+        return f"{actual - previo:+.{dec}f}{sufijo}"
+    filas += [
+        ["Informes", f"{k['n']}", delta_txt(var_n, "%"), "—"],
+        ["Respuesta mediana", fmt(k["med"], " min", 1), _delta(k["med"], kp and kp["med"], " min", 1), f"≤ {meta:g} min"],
+        ["Dentro de meta", fmt(k["dentro"], "%"), _delta(k["dentro"], kp and kp["dentro"], " pp"), f"≥ 90%"],
+        ["Duración mediana", fmt(k["dur"], " min"), _delta(k["dur"], kp and kp["dur"], " min", 1), "—"],
+        ["Datos completos", fmt(k["comp"], "%"), _delta(k["comp"], kp and kp["comp"], " pp"), "≥ 90%"],
+    ]
+    story.append(_tabla_pdf(filas, col_widths=[60*mm, 40*mm, 55*mm, 40*mm], font_size=PDF_FONT_KPI))
+    story.append(Spacer(1, 3 * mm))
+
+    # --- Top procedimientos (volumen) ---
+    if not par.empty:
+        story.append(Paragraph("Top procedimientos por volumen", h2))
+        data = [["#", "Procedimiento", "Informes", "% acumulado"]]
+        for i, r in par.iterrows():
+            data.append([i + 1, Paragraph(str(r["proc"]), body), int(r["n"]), f"{r['acum']:.0f}%"])
+        story.append(_tabla_pdf(data, col_widths=[10*mm, 90*mm, 25*mm, 30*mm], font_size=PDF_FONT_TABLA))
+        story.append(Spacer(1, 3 * mm))
+
+    # --- Procedimientos por tiempo de respuesta ---
+    if not gp.empty:
+        story.append(Paragraph("Procedimientos por tiempo de respuesta (mediana)", h2))
+        data = [["Procedimiento", "Mediana (min)", "Casos", "¿Sobre meta?"]]
+        for _, r in gp.iterrows():
+            data.append([
+                Paragraph(str(r["procedimiento_limpio"]), body),
+                f"{r['mediana']:.1f}",
+                int(r["casos"]),
+                "Sí" if r["mediana"] > meta else "No",
+            ])
+        story.append(_tabla_pdf(data, col_widths=[100*mm, 30*mm, 20*mm, 25*mm], font_size=PDF_FONT_TABLA))
+        story.append(Spacer(1, 3 * mm))
+
+    # --- Top incumplimientos ---
+    if not det_alertas.empty:
+        story.append(Paragraph("Top 10 casos fuera de meta", h2))
+        data = [["Fecha", "Procedimiento", "Dirección", "Inicio", "Llegada", "Resp. (min)", "Turno"]]
+        for _, r in det_alertas.iterrows():
+            data.append([
+                str(r.get("fecha_informe", ""))[:10],
+                Paragraph(str(r.get("procedimiento_limpio", ""))[:60], body),
+                Paragraph(str(r.get("direccion", ""))[:70], body),
+                str(r.get("hora_inicio", "")),
+                str(r.get("hora_llegada", "")),
+                f"{r.get('resp_min', float('nan')):.1f}",
+                str(r.get("turno", "")),
+            ])
+        story.append(_tabla_pdf(
+            data,
+            col_widths=[22*mm, 55*mm, 75*mm, 20*mm, 20*mm, 22*mm, 32*mm],
+            font_size=PDF_FONT_TABLA,
+        ))
+        story.append(Spacer(1, 3 * mm))
+
+    # --- Participación institucional ---
+    if instituciones is not None and not instituciones.empty:
+        story.append(Paragraph("Participación institucional (% de informes)", h2))
+        data = [["Institución", "% de informes"]]
+        for _, r in instituciones.iterrows():
+            data.append([r["inst"], f"{r['pct']:.0f}%"])
+        story.append(_tabla_pdf(data, col_widths=[90*mm, 40*mm], font_size=PDF_FONT_TABLA))
+        story.append(Spacer(1, 3 * mm))
+
+    # --- Notas metodológicas ---
+    story.append(Paragraph("Notas metodológicas", h2))
+    notas = (
+        f"Respuesta = {cols_def['ini']} → {cols_def['lle']}. "
+        f"Duración = {cols_def['lle']} → {cols_def['fin']}. "
+        f"00:00, vacíos y 'Sin Datos' cuentan como faltante. "
+        f"Se excluyen respuestas > {MAX_RESP_MIN} min y duraciones > {MAX_DUR_MIN} min. "
+        f"Medianas y p90 en lugar de promedios. "
+        f"Período anterior = mismos {len(cur)} días inmediatamente antes. "
+        f"{total_cargados:,} informes cargados desde Supabase."
+    )
+    story.append(Paragraph(notas, small))
+
+    doc.build(story)
+    return buffer.getvalue()
 
 
 # ───────────────────────── Carga ─────────────────────────
@@ -590,10 +812,10 @@ with col_der:
         for col, nombre in INSTITUCIONES.items():
             if col in df_raw.columns:
                 filas.append({"inst": nombre, "pct": (~cur[col].isin(SIN_DATO)).mean() * 100})
-        if not filas:
+        inst = pd.DataFrame(filas).sort_values("pct", ascending=False) if filas else pd.DataFrame()
+        if inst.empty:
             st.info("No hay columnas de instituciones en los datos.")
         else:
-            inst = pd.DataFrame(filas).sort_values("pct", ascending=False)
             titulo(f"{inst.iloc[0]['inst']} participa en el {inst.iloc[0]['pct']:.0f}% de los informes")
             barras = alt.Chart(inst).mark_bar(color=TEAL).encode(
                 x=alt.X("pct:Q", title="% de informes", scale=alt.Scale(domain=[0, 100])),
@@ -608,6 +830,7 @@ st.divider()
 # ───────────────────────── 4. Por procedimiento ─────────────────────────
 col_a, col_b = st.columns(2)
 
+par = pd.DataFrame()
 with col_a:
     top = vc.head(10)
     par = pd.DataFrame({"proc": top.index, "n": top.values})
@@ -624,6 +847,7 @@ with col_a:
     t = b.mark_text(align="left", dx=4, color=GRIS).encode(text="etq:N")
     mostrar_grafico((b + t).properties(height=max(220, 32 * len(par))))
 
+gp = pd.DataFrame()
 with col_b:
     gp = (
         cur.dropna(subset=["resp_min"])
@@ -698,4 +922,76 @@ with st.expander("Notas metodológicas"):
 - Los filtros de procedimiento, turno, dirección y operador se aplican a todo el tablero, también al período anterior.
 - {len(df_raw):,} informes cargados desde Supabase.
 """
+    )
+
+st.divider()
+
+# ───────────────────────── 6. Exportar informe ejecutivo (PDF A3) ─────────────────────────
+st.subheader("📄 Exportar informe ejecutivo (A3 horizontal)")
+
+st.caption(
+    "El informe incluye: encabezado con período y comparación, resumen ejecutivo, alertas, "
+    "KPIs, top procedimientos por volumen y por tiempo de respuesta, top 10 casos fuera de meta, "
+    "participación institucional y notas metodológicas. Todo en una sola página A3 horizontal."
+)
+
+if st.button("Generar PDF A3", type="primary", key="btn_pdf"):
+    with st.spinner("Generando informe A3…"):
+        # Preparar Top 10 casos fuera de meta (independiente del checkbox del detalle)
+        det_alertas = (
+            cur[cur["resp_min"] > META]
+            .sort_values("resp_min", ascending=False)
+            .head(10)
+            .copy()
+        )
+
+        # Participación institucional (reutiliza la lógica del bloque de instituciones)
+        inst_pdf = None
+        filas_inst = []
+        for col, nombre in INSTITUCIONES.items():
+            if col in df_raw.columns:
+                filas_inst.append({"inst": nombre, "pct": (~cur[col].isin(SIN_DATO)).mean() * 100})
+        if filas_inst:
+            inst_pdf = pd.DataFrame(filas_inst).sort_values("pct", ascending=False)
+
+        try:
+            pdf_bytes = generar_pdf_a3(
+                k=k,
+                kp=kp,
+                cur=cur,
+                prev=prev,
+                f_ini=f_ini,
+                f_fin=f_fin,
+                p_ini=p_ini,
+                p_fin=p_fin,
+                nombre_periodo=nombre_periodo,
+                meta=META,
+                var_n=var_n,
+                alertas=alertas,
+                top_proc=top_proc,
+                top_share=top_share,
+                par=par,
+                gp=gp,
+                det_alertas=det_alertas,
+                instituciones=inst_pdf,
+                cols_def={"ini": COL_INI, "lle": COL_LLE, "fin": COL_FIN},
+                total_cargados=len(df_raw),
+            )
+            st.session_state["pdf_a3_bytes"] = pdf_bytes
+            st.session_state["pdf_a3_nombre"] = (
+                f"informe_emergencias_{f_ini:%Y%m%d}_{f_fin:%Y%m%d}.pdf"
+            )
+            st.success("Informe generado. Descárgalo abajo.")
+        except Exception as e:
+            st.error(f"No se pudo generar el PDF: {e}")
+
+if "pdf_a3_bytes" in st.session_state:
+    st.download_button(
+        label="⬇️ Descargar informe A3 (PDF)",
+        data=st.session_state["pdf_a3_bytes"],
+        file_name=st.session_state.get(
+            "pdf_a3_nombre", "informe_emergencias_A3.pdf"
+        ),
+        mime="application/pdf",
+        key="dl_pdf_a3",
     )
