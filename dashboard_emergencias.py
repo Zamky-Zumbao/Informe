@@ -278,26 +278,46 @@ def generar_pdf_a3_institucional(
 
     # --- 5. Tablas Procedimientos ---
     story.append(Paragraph("Análisis por Procedimiento", h2_style))
+    cell_style = ParagraphStyle("CellDark", parent=body_style, fontSize=7.5, leading=9)
+
     def build_table_data(df, headers):
-        data = [[Paragraph(f"<b>{h}</b>", body_style) for h in headers]]
+        data = [[Paragraph(f"<b>{h}</b>", cell_style) for h in headers]]
         for _, row in df.iterrows():
-            fila = [Paragraph(str(row[col]) if not isinstance(row[col], float) else f"{row[col]:.1f}", body_style) for col in df.columns]
+            fila = [Paragraph(str(row[col]) if not isinstance(row[col], float) else f"{row[col]:.1f}", cell_style) for col in df.columns]
             data.append(fila)
         return data
-    def get_table_style():
-        return TableStyle([('BACKGROUND', (0,0), (-1,0), C_CARD), ('TEXTCOLOR', (0,0), (-1,0), C_ACCENT), ('ALIGN', (0,0), (-1,-1), 'CENTER'), ('VALIGN', (0,0), (-1,-1), 'MIDDLE'), ('INNERGRID', (0,0), (-1,-1), 0.5, C_BORDER), ('BOX', (0,0), (-1,-1), 1, C_BORDER), ('TOPPADDING', (0,0), (-1,-1), 4), ('BOTTOMPADDING', (0,0), (-1,-1), 4), ('ROWBACKGROUNDS', (0,1), (-1,-1), [C_BG, C_CARD]), ('TEXTCOLOR', (0,1), (-1,-1), C_TEXT)])
-    
-    par_df = par[['proc', 'n', 'acum']].copy()
-    par_data = build_table_data(par_df, ["#", "Procedimiento", "Informes", "% Acum"])
-    gp_df = gp[['procedimiento_limpio', 'mediana', 'casos']].copy()
-    gp_df['alerta'] = gp_df['mediana'].apply(lambda x: "SÍ" if x > meta else "NO")
-    gp_data = build_table_data(gp_df, ["Procedimiento", "Mediana (min)", "Casos", "> Meta"])
 
-    t_par = Table(par_data, colWidths=[10*mm, 95*mm, 20*mm, 20*mm]); t_par.setStyle(get_table_style())
-    t_gp = Table(gp_data, colWidths=[95*mm, 25*mm, 15*mm, 15*mm]); t_gp.setStyle(get_table_style())
-    grid_tables = Table([[t_par, t_gp]], colWidths=[145*mm, 150*mm])
-    grid_tables.setStyle(TableStyle([('VALIGN', (0,0), (-1,-1), 'TOP'), ('LEFTPADDING', (1,0), (1,0), 10)]))
-    story.append(grid_tables)
+    def get_table_style():
+        return TableStyle([
+            ('BACKGROUND', (0,0), (-1,0), C_CARD),
+            ('TEXTCOLOR', (0,0), (-1,0), C_ACCENT),
+            ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+            ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+            ('INNERGRID', (0,0), (-1,-1), 0.5, C_BORDER),
+            ('BOX', (0,0), (-1,-1), 1, C_BORDER),
+            ('TOPPADDING', (0,0), (-1,-1), 3),
+            ('BOTTOMPADDING', (0,0), (-1,-1), 3),
+            ('ROWBACKGROUNDS', (0,1), (-1,-1), [C_BG, C_CARD]),
+            ('TEXTCOLOR', (0,1), (-1,-1), C_TEXT),
+        ])
+
+    par_df = par[['proc', 'n', 'acum']].copy().reset_index(drop=True)
+    par_df.insert(0, 'rank', range(1, len(par_df) + 1))
+    par_data = build_table_data(par_df, ["#", "Procedimiento", "Informes", "% Acum"])
+    t_par = Table(par_data, colWidths=[12*mm, 223*mm, 30*mm, 30*mm], repeatRows=1)
+    t_par.setStyle(get_table_style())
+    story.append(t_par)
+    story.append(Spacer(1, 3 * mm))
+
+    if not gp.empty:
+        gp_df = gp[['procedimiento_limpio', 'mediana', 'casos']].copy()
+        gp_df['alerta'] = gp_df['mediana'].apply(lambda x: "SÍ" if x > meta else "NO")
+        gp_data = build_table_data(gp_df, ["Procedimiento", "Mediana (min)", "Casos", "> Meta"])
+        t_gp = Table(gp_data, colWidths=[215*mm, 35*mm, 22*mm, 23*mm], repeatRows=1)
+        t_gp.setStyle(get_table_style())
+        story.append(t_gp)
+    else:
+        story.append(Paragraph(f"Ningún procedimiento tiene al menos {MIN_CASOS_PROC} casos con tiempos válidos.", body_style))
     story.append(Spacer(1, 3 * mm))
 
     # --- 6. Top 10 Casos ---
@@ -305,7 +325,8 @@ def generar_pdf_a3_institucional(
     if not det_alertas.empty:
         det_df = det_alertas[['fecha_informe', 'procedimiento_limpio', 'direccion', 'hora_inicio', 'hora_llegada', 'resp_min', 'turno']].copy()
         det_data = build_table_data(det_df, ["Fecha", "Procedimiento", "Dirección", "Inicio", "Llegada", "Resp (min)", "Turno"])
-        t_det = Table(det_data, colWidths=[25*mm, 65*mm, 90*mm, 25*mm, 25*mm, 25*mm, 35*mm]); t_det.setStyle(get_table_style())
+        t_det = Table(det_data, colWidths=[25*mm, 65*mm, 90*mm, 25*mm, 25*mm, 25*mm, 40*mm], repeatRows=1)
+        t_det.setStyle(get_table_style())
         story.append(t_det)
     else:
         story.append(Paragraph("No hay casos fuera de meta en el período.", body_style))
